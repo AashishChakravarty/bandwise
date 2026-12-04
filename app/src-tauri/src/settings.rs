@@ -193,27 +193,57 @@ impl Settings {
         self.throttle_boot = boot;
     }
 
-    /// The text beside the menu bar icon for the current rates in bytes per second, or `None` for the
-    /// style that shows the icon alone. `today` gives the text of today's usage and is only asked for
-    /// by the style that shows it. The item is a single line, so the stacked style puts upload before
-    /// download instead of above it.
+    /// What the menu bar item shows for the current rates in bytes per second. `today` gives the text
+    /// of today's usage and is only asked for by the style that shows it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn menu_bar_title(
+    pub fn menu_bar_label(
         &self,
         down: i64,
         up: i64,
         today: impl FnOnce() -> String,
-    ) -> Option<String> {
-        let down = format!("↓ {}", format_rate(down, self.speed_in_bits));
-        let up = format!("↑ {}", format_rate(up, self.speed_in_bits));
-        match self.menu_bar_style {
-            MenuBarStyle::Stacked => Some(format!("{up} {down}")),
-            MenuBarStyle::Inline => Some(format!("{down} {up}")),
-            MenuBarStyle::Download => Some(down),
-            MenuBarStyle::Today => Some(today()),
-            MenuBarStyle::Icon => None,
+    ) -> MenuBarLabel {
+        let widest_rate = if self.speed_in_bits {
+            "99.9 Mbps"
+        } else {
+            "1023 KB/s"
+        };
+        let rate = |arrow: &str, bytes_per_second: i64| LabelLine {
+            text: format!(
+                "{arrow} {}",
+                format_rate(bytes_per_second, self.speed_in_bits)
+            ),
+            widest: format!("{arrow} {widest_rate}"),
+        };
+        let lines = match self.menu_bar_style {
+            MenuBarStyle::Stacked => vec![rate("↑", up), rate("↓", down)],
+            MenuBarStyle::Inline => vec![rate("↓", down), rate("↑", up)],
+            MenuBarStyle::Download => vec![rate("↓", down)],
+            MenuBarStyle::Today => vec![LabelLine {
+                text: today(),
+                widest: "999.9 MB".to_string(),
+            }],
+            MenuBarStyle::Icon => Vec::new(),
+        };
+        MenuBarLabel {
+            lines,
+            stacked: self.menu_bar_style == MenuBarStyle::Stacked,
         }
     }
+}
+
+/// One text of the menu bar item, and the widest text it is expected to show, which sets its width.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LabelLine {
+    pub text: String,
+    pub widest: String,
+}
+
+/// The menu bar item's texts: one above the other when `stacked`, otherwise side by side. With no
+/// text the item is an icon.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MenuBarLabel {
+    pub lines: Vec<LabelLine>,
+    pub stacked: bool,
 }
 
 #[cfg(test)]
@@ -296,20 +326,31 @@ mod tests {
     }
 
     #[test]
-    fn menu_bar_title_follows_the_style_and_unit() {
+    fn menu_bar_label_follows_the_style_and_unit() {
         let mut settings = Settings::default();
-        let title =
-            |settings: &Settings| settings.menu_bar_title(250_000, 1_000, || "1.5 GB".to_string());
-        assert_eq!(title(&settings).as_deref(), Some("↑ 8.0 Kbps ↓ 2.0 Mbps"));
+        let texts = |settings: &Settings| {
+            let label = settings.menu_bar_label(250_000, 1_000, || "1.5 GB".to_string());
+            let texts: Vec<String> = label.lines.into_iter().map(|line| line.text).collect();
+            (texts.join("|"), label.stacked)
+        };
+        assert_eq!(
+            texts(&settings),
+            ("↑ 8.0 Kbps|↓ 2.0 Mbps".to_string(), true)
+        );
         settings.menu_bar_style = MenuBarStyle::Inline;
-        assert_eq!(title(&settings).as_deref(), Some("↓ 2.0 Mbps ↑ 8.0 Kbps"));
+        assert_eq!(
+            texts(&settings),
+            ("↓ 2.0 Mbps|↑ 8.0 Kbps".to_string(), false)
+        );
         settings.speed_in_bits = false;
         settings.menu_bar_style = MenuBarStyle::Download;
-        assert_eq!(title(&settings).as_deref(), Some("↓ 244 KB/s"));
+        assert_eq!(texts(&settings), ("↓ 244 KB/s".to_string(), false));
+        let label = settings.menu_bar_label(0, 0, String::new);
+        assert_eq!(label.lines[0].widest, "↓ 1023 KB/s");
         settings.menu_bar_style = MenuBarStyle::Today;
-        assert_eq!(title(&settings).as_deref(), Some("1.5 GB"));
+        assert_eq!(texts(&settings), ("1.5 GB".to_string(), false));
         settings.menu_bar_style = MenuBarStyle::Icon;
-        assert_eq!(title(&settings), None);
+        assert_eq!(texts(&settings), (String::new(), false));
     }
 
     #[test]

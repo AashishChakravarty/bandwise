@@ -6,32 +6,40 @@
     <meta name="color-scheme" content="light dark" />
     <title>Bandwise</title>
     <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/mac.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
 
   <body>
+    <div class="titlebar mac-only" data-tauri-drag-region="deep"><span id="window-title">Bandwise</span></div>
     <nav id="nav" aria-label="Sections">
       <a href="#overview">
+        <i class="symbol mac-only" data-symbol="gauge.with.dots.needle.67percent"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-6" /></svg>
         Overview
       </a>
       <a href="#apps">
+        <i class="symbol mac-only" data-symbol="square.grid.2x2"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
         Apps
       </a>
       <a href="#activity">
+        <i class="symbol mac-only" data-symbol="chart.bar.xaxis"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10" /></svg>
         Activity
       </a>
       <a href="#devices" class="desktop-only">
+        <i class="symbol mac-only" data-symbol="laptopcomputer.and.iphone"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v9H3zM1 17h16M18 9h4v11h-4z" /></svg>
         Devices
       </a>
       <a href="#speedtest" class="desktop-only">
+        <i class="symbol mac-only" data-symbol="speedometer"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l-3-7M4 20h16" /></svg>
         Speed Test
       </a>
       <a href="#settings">
+        <i class="symbol mac-only" data-symbol="gearshape"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" /></svg>
         Settings
       </a>
@@ -43,34 +51,34 @@
       <section id="page-overview" class="page" aria-labelledby="overview-title" hidden>
         <header>
           <h1 id="overview-title">Overview</h1>
-          <p class="secondary">Internet use on this device</p>
+          <p class="secondary">Internet use on this <span class="not-mac">device</span><span class="mac-only">Mac</span></p>
         </header>
-
-        <section class="card notice" id="costly" aria-labelledby="costly-heading" hidden>
-          <h2 id="costly-heading"><span aria-hidden="true">⚠</span> Costly connection</h2>
-          <p class="secondary" id="costly-detail"></p>
-          <ul id="costly-apps" class="rows"></ul>
-        </section>
 
         <div class="tiles">
           <article class="card">
-            <h2>Today</h2>
+            <h2><i class="symbol mac-only" data-symbol="sun.max"></i>Today</h2>
             <p class="value" id="today-total">–</p>
             <p class="secondary" id="today-detail">No usage recorded yet</p>
           </article>
           <article class="card">
-            <h2>Last 7 days</h2>
+            <h2><i class="symbol mac-only" data-symbol="calendar"></i>Last 7 days</h2>
             <p class="value" id="week-total">–</p>
             <p class="secondary" id="week-detail">No usage recorded yet</p>
           </article>
           <article class="card">
-            <h2>This month</h2>
+            <h2><i class="symbol mac-only" data-symbol="chart.pie"></i>This month</h2>
             <p class="value" id="month-total">–</p>
+            <span class="bar mac-only" id="month-progress" aria-hidden="true" hidden><span id="month-bar"></span></span>
             <p class="secondary" id="month-detail">No usage recorded yet</p>
+          </article>
+          <article class="card mac-only">
+            <h2><i class="symbol mac-only" data-symbol="bolt"></i>Peak today</h2>
+            <p class="value" id="peak-total">–</p>
+            <p class="secondary" id="peak-detail">No traffic yet</p>
           </article>
         </div>
 
-        <div class="columns wide-first">
+        <div class="columns wide-first live">
           <section class="card" aria-labelledby="live-heading">
             <h2 id="live-heading">Live speed</h2>
             <p class="secondary">Last 5 minutes</p>
@@ -87,7 +95,7 @@
           </section>
         </div>
 
-        <div class="columns wide-first">
+        <div class="columns wide-first daily">
           <section class="card" aria-labelledby="daily-heading">
             <h2 id="daily-heading">Last 30 days</h2>
             <p class="secondary">Data used per day</p>
@@ -152,7 +160,8 @@
 
           <div class="detail-part" id="app-detail" hidden>
             <a href="#apps" class="back"><span aria-hidden="true">‹</span> All apps</a>
-            <section class="card" aria-labelledby="detail-name">
+            <section class="card detail-head" aria-labelledby="detail-name">
+              <span class="mac-only" id="detail-icon"></span>
               <h2 class="title" id="detail-name"></h2>
               <p class="secondary" id="detail-total"></p>
               <p class="legend">
@@ -167,7 +176,7 @@
               <div id="budget-progress" hidden>
                 <p class="progress-line">
                   <span id="budget-used"></span>
-                  <strong class="over" id="budget-over" hidden><span aria-hidden="true">⚠</span> Over</strong>
+                  <strong class="over" id="budget-over" hidden><span class="not-mac" aria-hidden="true">⚠</span><i class="symbol warning mac-only" data-symbol="exclamationmark.triangle.fill"></i> Over</strong>
                 </p>
                 <span class="bar" aria-hidden="true"><span id="budget-bar"></span></span>
               </div>
@@ -206,12 +215,12 @@
         <header class="with-controls">
           <div>
             <h1 id="activity-title">Activity</h1>
-            <p class="secondary">When this device uses the internet</p>
+            <p class="secondary">When this <span class="not-mac">device</span><span class="mac-only">Mac</span> uses the internet</p>
           </div>
           <div class="stepper">
-            <button type="button" id="day-previous" aria-label="Previous day">‹</button>
+            <button type="button" id="day-previous" aria-label="Previous day"><span class="not-mac">‹</span><i class="symbol mac-only" data-symbol="chevron.left"></i></button>
             <span id="day-title" aria-live="polite">Today</span>
-            <button type="button" id="day-next" aria-label="Next day" disabled>›</button>
+            <button type="button" id="day-next" aria-label="Next day" disabled><span class="not-mac">›</span><i class="symbol mac-only" data-symbol="chevron.right"></i></button>
             <button type="button" id="day-today" disabled>Today</button>
           </div>
         </header>
@@ -242,7 +251,8 @@
           <p class="secondary">Data used by day and hour over the last 4 weeks</p>
           <div class="chart" id="heatmap"></div>
           <p class="heat-legend secondary">
-            <span class="hint">Point at, tap or use the arrow keys on a cell for its total</span>
+            <span class="hint not-mac">Point at, tap or use the arrow keys on a cell for its total</span>
+            <span class="hint mac-only">Hover a cell for its total</span>
             <span class="scale" aria-hidden="true">
               Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i> More
             </span>
@@ -258,17 +268,18 @@
           </div>
           <div class="controls">
             <span class="secondary" id="devices-scanned"></span>
-            <button type="button" id="devices-scan">Scan Now</button>
+            <button type="button" id="devices-scan"><i class="symbol mac-only" data-symbol="arrow.clockwise"></i><span id="devices-scan-text">Scan Now</span></button>
           </div>
         </header>
 
-        <p class="secondary">
+        <p class="secondary info">
+          <i class="symbol mac-only" data-symbol="info.circle"></i>
           Only your router knows how much data each device uses. This list shows which devices are on the network and
           when they were last seen.
         </p>
 
         <section class="card notice" id="devices-blocked" aria-labelledby="blocked-heading" hidden>
-          <h2 id="blocked-heading"><span aria-hidden="true">⚠</span> Bandwise needs Local Network access to see devices</h2>
+          <h2 id="blocked-heading"><span class="not-mac" aria-hidden="true">⚠</span><i class="symbol warning mac-only" data-symbol="exclamationmark.triangle.fill"></i> Bandwise needs Local Network access to see devices</h2>
           <p class="secondary">
             Turn on Bandwise in System Settings › Privacy &amp; Security › Local Network, then press Scan Now.
           </p>
@@ -298,27 +309,27 @@
             <h1 id="speedtest-title">Speed Test</h1>
             <p class="secondary">How fast your broadband is, measured by macOS</p>
           </div>
-          <button type="button" id="speedtest-run" class="primary">Run Speed Test</button>
+          <button type="button" id="speedtest-run" class="primary"><i class="symbol mac-only" data-symbol="play.fill"></i><span id="speedtest-run-text">Run Speed Test</span></button>
         </header>
 
         <div class="tiles">
           <article class="card">
-            <h2>Download</h2>
+            <h2><i class="symbol mac-only" data-symbol="arrow.down"></i>Download</h2>
             <p class="value" id="speed-down">–</p>
             <p class="secondary" id="speed-down-caption">&nbsp;</p>
           </article>
           <article class="card">
-            <h2>Upload</h2>
+            <h2><i class="symbol mac-only" data-symbol="arrow.up"></i>Upload</h2>
             <p class="value" id="speed-up">–</p>
             <p class="secondary" id="speed-up-caption">&nbsp;</p>
           </article>
           <article class="card">
-            <h2>Latency</h2>
+            <h2><i class="symbol mac-only" data-symbol="timer"></i>Latency</h2>
             <p class="value" id="speed-latency">–</p>
             <p class="secondary">Idle round trip; lower is better</p>
           </article>
           <article class="card">
-            <h2>Responsiveness</h2>
+            <h2><i class="symbol mac-only" data-symbol="waveform.path.ecg"></i>Responsiveness</h2>
             <p class="value" id="speed-rpm">–</p>
             <p class="secondary">Round trips per minute under load; higher is better</p>
           </article>
@@ -359,28 +370,30 @@
         <form id="settings-form" novalidate>
           <section class="card" aria-labelledby="menu-heading">
             <h2 id="menu-heading"><span class="desktop-only">Menu bar</span><span class="phone-only">Speed</span></h2>
+            <div class="group">
             <label class="field desktop-only">
               <span>Show</span>
-              <select id="menu-style">
+              <span class="popup"><select id="menu-style">
                 <option value="stacked">Upload over download</option>
                 <option value="inline">Download and upload</option>
                 <option value="download">Download only</option>
                 <option value="today">Today's usage</option>
                 <option value="icon">Icon only</option>
-              </select>
+              </select></span>
             </label>
-            <p class="secondary desktop-only">The menu bar item is a single line here, so "Upload over download" shows upload first.</p>
             <label class="field">
               <span>Speed unit</span>
-              <select id="speed-unit">
+              <span class="popup"><select id="speed-unit">
                 <option value="bits">Megabits per second (Mbps)</option>
                 <option value="bytes">Megabytes per second (MB/s)</option>
-              </select>
+              </select></span>
             </label>
+            </div>
           </section>
 
           <section class="card" aria-labelledby="alerts-heading">
             <h2 id="alerts-heading"><span class="desktop-only">Usage alerts</span><span class="phone-only">Monthly limit</span></h2>
+            <div class="group">
             <label class="field desktop-only">
               <span>Daily limit</span>
               <span class="unit-field">
@@ -395,6 +408,7 @@
                 GB
               </span>
             </label>
+            </div>
             <p class="problem-text" id="limits-hint" hidden>Enter 0 to 1,000,000 GB</p>
             <p class="secondary" id="limits-about">
               <span class="desktop-only">
@@ -409,6 +423,7 @@
 
           <section class="card desktop-only" aria-labelledby="throttle-heading">
             <h2 id="throttle-heading">Speed limit</h2>
+            <div class="group">
             <label class="field">
               <span>Limit this Mac's speed</span>
               <input id="throttle-on" type="checkbox" role="switch" aria-describedby="throttle-about" />
@@ -427,6 +442,7 @@
                 Mbps
               </span>
             </label>
+            </div>
             <p class="problem-text" id="throttle-hint" hidden>Enter a whole number from 1 to 10,000 Mbps</p>
             <p class="secondary" id="throttle-about">
               Caps every app on this Mac. Turning it on or off asks for your administrator password. Change the
@@ -436,10 +452,12 @@
 
           <section class="card desktop-only" aria-labelledby="scan-heading">
             <h2 id="scan-heading">Devices</h2>
+            <div class="group">
             <label class="field">
               <span>Look for devices every 5 minutes</span>
               <input id="scan-devices" type="checkbox" role="switch" aria-describedby="scan-about" />
             </label>
+            </div>
             <p class="secondary" id="scan-about">
               Sends one empty packet to each address on your home network so devices show up. Only runs on private
               networks of up to 1,024 addresses.
@@ -448,17 +466,25 @@
 
           <section class="card desktop-only" aria-labelledby="general-heading">
             <h2 id="general-heading">General</h2>
+            <div class="group">
             <label class="field">
               <span>Open at login</span>
               <input id="open-at-login" type="checkbox" role="switch" />
             </label>
+            <div class="field">
+              <span>History</span>
+              <button type="button" id="show-history">Show in Finder</button>
+            </div>
+            </div>
           </section>
         </form>
 
-        <section class="card" aria-labelledby="budgets-heading">
+        <section class="card budgets" aria-labelledby="budgets-heading">
           <h2 id="budgets-heading">App data budgets</h2>
+          <div class="group">
           <ul id="budgets" class="rows"></ul>
           <p class="secondary" id="budgets-empty">No app budgets yet.</p>
+          </div>
           <p class="secondary">
             Set a budget from an app's details on the Apps page.
             <span class="desktop-only">Budgets send a notification; they don't block the app.</span>
@@ -467,5 +493,66 @@
         </section>
       </section>
     </main>
+
+    <section id="page-popover" aria-label="Bandwise" hidden>
+      <div class="pop-part" id="pop-costly" hidden>
+        <div class="costly">
+          <p class="costly-title"><i class="symbol warning" data-symbol="personalhotspot"></i><span>Costly connection</span></p>
+          <p class="caption" id="pop-costly-detail"></p>
+          <ul id="pop-costly-apps" class="rows"></ul>
+        </div>
+      </div>
+      <div class="pop-part">
+        <div class="speeds">
+          <p>
+            <span class="caption"><i class="symbol down" data-symbol="arrow.down"></i>Download</span>
+            <b id="pop-down">–</b>
+          </p>
+          <p>
+            <span class="caption"><i class="symbol up" data-symbol="arrow.up"></i>Upload</span>
+            <b id="pop-up">–</b>
+          </p>
+        </div>
+        <div class="chart" id="pop-chart"></div>
+        <h2 class="caption">Active now</h2>
+        <ul id="pop-active" class="rows"></ul>
+        <p class="caption" id="pop-active-empty">No app is using the network.</p>
+      </div>
+      <div class="pop-part totals">
+        <p>
+          <span class="caption">Today</span>
+          <b id="pop-today">–</b>
+        </p>
+        <p>
+          <span class="caption">This month</span>
+          <b id="pop-month">–</b>
+          <span class="bar" id="pop-month-progress" aria-hidden="true" hidden><span id="pop-month-bar"></span></span>
+          <span class="caption" id="pop-month-limit" hidden></span>
+        </p>
+      </div>
+      <div class="pop-part">
+        <div class="segmented" id="pop-period" role="group" aria-label="Period">
+          <button type="button" value="today">Today</button>
+          <button type="button" value="week">7 Days</button>
+          <button type="button" value="month">This Month</button>
+        </div>
+        <ol id="pop-apps" class="rows"></ol>
+        <p class="secondary empty" id="pop-apps-empty">No usage recorded yet.</p>
+      </div>
+      <div class="pop-part footer">
+        <p class="caption" id="pop-problem" role="alert" hidden>
+          <i class="symbol warning" data-symbol="exclamationmark.triangle.fill"></i><span id="pop-problem-text"></span>
+        </p>
+        <label class="field">
+          <span>Speed limit<span class="caption" id="pop-throttle-text"></span></span>
+          <input id="pop-throttle" type="checkbox" role="switch" />
+        </label>
+        <div class="buttons">
+          <button type="button" id="pop-open" class="primary"><i class="symbol" data-symbol="macwindow"></i>Open Dashboard</button>
+          <button type="button" id="pop-settings" title="Settings" aria-label="Settings"><i class="symbol" data-symbol="gearshape"></i></button>
+          <button type="button" id="pop-quit" title="Quit Bandwise" aria-label="Quit Bandwise"><i class="symbol" data-symbol="power"></i></button>
+        </div>
+      </div>
+    </section>
   </body>
 </html>

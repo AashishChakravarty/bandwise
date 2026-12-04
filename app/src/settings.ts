@@ -1,6 +1,6 @@
 /**
  * The Settings screen: menu bar style, speed unit, usage alert limits, the speed limit, device
- * scanning, opening at login and the list of app budgets.
+ * scanning, opening at login, the history file and the list of app budgets.
  */
 import { act, call, type Choices, type Settings } from "./api";
 import { byId, changed, element, setRows } from "./dom";
@@ -106,4 +106,5 @@ export function init(reload: () => void): void {
   const form = byId("settings-form");
   form.addEventListener("change", change);
   form.addEventListener("submit", (event) => event.preventDefault());
+  byId("show-history").addEventListener("click", () => act("show_history_file", {}));
 }

@@ -1,6 +1,7 @@
 /** The Devices screen: everything seen on the local network, a scan button and a name editor per device. */
 import { act, call, type Devices } from "./api";
 import { byId, changed, element, setText } from "./dom";
+import { symbol } from "./pictures";
 
 let reloadScreen = (): void => {};
 let scanning = false;
@@ -68,13 +69,14 @@ function row(device: Devices["rows"][number], redraw: () => void): HTMLElement {
       draft = device.label;
       redraw();
     });
+    rename.className = "plain";
     rename.setAttribute("aria-label", `Rename ${device.name}`);
     actions.append(rename);
   }
   title.append(state);
 
   const identity = element("span", "device-title");
-  identity.append(title, actions);
+  identity.append(symbol(device.symbol, "mac-only"), title, actions);
   made.append(
     identity,
     element("span", "wide-only", device.ip),
@@ -91,7 +93,7 @@ function render(devices: Devices): void {
   const busy = scanning || devices.scanning;
   const scan = byId<HTMLButtonElement>("devices-scan");
   scan.disabled = busy;
-  setText("devices-scan", busy ? "Scanning…" : "Scan Now");
+  setText("devices-scan-text", busy ? "Scanning…" : "Scan Now");
   byId("devices-blocked").hidden = !devices.blocked;
   byId("devices-empty").hidden = devices.rows.length > 0;
   const host = byId("devices-list");

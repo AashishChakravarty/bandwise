@@ -3,10 +3,12 @@
     "windows": [
       {
         "title": "Bandwise",
-        "width": 1100,
-        "height": 760,
-        "minWidth": 640,
-        "minHeight": 480,
+        "width": 1200,
+        "height": 840,
+        "minWidth": 960,
+        "minHeight": 640,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
         "visible": false
       }
     ]

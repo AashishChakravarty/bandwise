@@ -1,14 +1,16 @@
 /**
  * Starts the interface: asks about the device, picks the screen named in the address (`#overview`, `#apps`, `#apps/<app>`,
  * `#activity`, `#devices`, `#speedtest`, `#settings`), reloads it when stored history changes and
- * passes live readings on.
+ * passes live readings on. In the menu bar popover's window (`?popover=1`) it shows the popover alone.
  */
-import { call, connect, onLive, type Device, type Live } from "./api";
+import { call, connect, onLive, onNavigate, type Device, type Live } from "./api";
 import * as activity from "./activity";
 import * as apps from "./apps";
 import * as devices from "./devices";
-import { byId, report } from "./dom";
+import { byId, report, setText } from "./dom";
 import * as overview from "./overview";
+import { drawSymbols } from "./pictures";
+import * as popover from "./popover";
 import * as settings from "./settings";
 import * as speedtest from "./speedtest";
 
@@ -21,11 +23,15 @@ const SCREENS: Record<string, { load: () => Promise<() => void> }> = {
   settings,
 };
 const MAC_ONLY = ["devices", "speedtest"];
+const POPOVER = new URLSearchParams(location.search).get("popover") === "1";
+/** Usage is saved every two seconds; an open popover reads its history again no more often than this. */
+const POPOVER_REFRESH_MS = 30_000;
 
 let screen = "overview";
 let shownRevision = -1;
 let latestRevision = 0;
 let loads = 0;
+let loadedAt = 0;
 
 /** Reloads the screen's history when it changed (or always with `force`) and the window is on screen. */
 async function refresh(force = false): Promise<void> {
@@ -33,12 +39,13 @@ async function refresh(force = false): Promise<void> {
   const revision = latestRevision;
   const load = ++loads;
   try {
-    const render = await SCREENS[screen].load();
+    const render = await (POPOVER ? popover : SCREENS[screen]).load();
     // A newer load has started; its result replaces this one.
     if (load !== loads) return;
     render();
     report("history", null);
     shownRevision = revision;
+    loadedAt = Date.now();
   } catch (error) {
     if (load === loads) report("history", String(error));
   }
@@ -69,6 +76,7 @@ function route(): void {
   }
   apps.open(screen === "apps" ? app : null);
   for (const key of Object.keys(SCREENS)) byId(`page-${key}`).hidden = key !== screen;
+  setText("window-title", screen === "settings" ? "Settings" : "Bandwise");
   for (const link of byId("nav").querySelectorAll("a")) {
     if (link.hash === `#${screen}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -79,15 +87,33 @@ function route(): void {
 }
 
 function showLive(live: Live): void {
+  latestRevision = live.revision;
+  if (POPOVER) {
+    popover.live(live).catch((error) => report("history", String(error)));
+    if (Date.now() - loadedAt >= POPOVER_REFRESH_MS) refresh();
+    return;
+  }
   overview.live(live).catch((error) => report("history", String(error)));
   apps.live(live);
   report("sampling", live.problem);
-  latestRevision = live.revision;
   refresh();
+}
+
+/** Starts the popover's window: no navigation, and its history is read again each time it opens. */
+async function startPopover(): Promise<void> {
+  document.body.classList.add("popover");
+  byId("page-popover").hidden = false;
+  popover.init(() => refresh(true));
+  document.addEventListener("visibilitychange", () => refresh(true));
+  // The first load happens while the window is still hidden, so it opens at its real height.
+  (await popover.load())();
+  await onLive(showLive);
 }
 
 async function start(): Promise<void> {
   await connect();
+  drawSymbols();
+  if (POPOVER) return startPopover();
   await checkDevice();
   const reload = () => refresh(true);
   apps.init(reload);
@@ -98,6 +124,7 @@ async function start(): Promise<void> {
   window.addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", () => refresh());
   route();
+  await onNavigate((name) => (location.hash = name));
   try {
     await onLive(showLive);
   } catch (error) {

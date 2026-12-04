@@ -1,7 +1,7 @@
 /** The Speed Test screen: the latest result, a history chart, past results and the button that runs a test. */
 import { act, call, type SpeedTests } from "./api";
 import { seriesChart } from "./charts";
-import { byId, changed, element, setText } from "./dom";
+import { byId, changed, element, setText, wideDesktop } from "./dom";
 
 let reloadScreen = (): void => {};
 let running = false;
@@ -9,7 +9,7 @@ let running = false;
 function render(tests: SpeedTests): void {
   const busy = running || tests.running;
   byId<HTMLButtonElement>("speedtest-run").disabled = busy;
-  setText("speedtest-run", busy ? "Testing… about 20 seconds" : "Run Speed Test");
+  setText("speedtest-run-text", busy ? "Testing… about 20 seconds" : "Run Speed Test");
   setText("speed-down", tests.download.value);
   setText("speed-down-caption", tests.download.caption);
   setText("speed-up", tests.upload.value);
@@ -21,7 +21,11 @@ function render(tests: SpeedTests): void {
   byId("speed-chart").hidden = tests.chart === null;
   byId("speed-hint").hidden = tests.chart_hint === null;
   setText("speed-hint", tests.chart_hint ?? "");
-  if (tests.chart) seriesChart(byId("speed-chart"), "Download and upload speed of each test", tests.chart, "points");
+  if (tests.chart) {
+    seriesChart(byId("speed-chart"), "Download and upload speed of each test", tests.chart, "points", {
+      height: wideDesktop() ? 220 : 200,
+    });
+  }
 
   byId("speed-results-card").hidden = tests.results.length === 0;
   const body = byId("speed-results");

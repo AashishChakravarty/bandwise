@@ -14,6 +14,7 @@ import type {
   Live,
   Overview,
   Point,
+  Popover,
   Settings,
   SpeedTests,
   Tick,
@@ -239,6 +240,8 @@ const overview: Overview = {
   week: { rx: 26 * GB, tx: 6.3 * GB, total_text: "32.3 GB", rx_text: "26.0 GB", tx_text: "6.3 GB" },
   week_daily_average_text: "4.6 GB",
   month: { rx: 13 * GB, tx: 3.4 * GB, total_text: "16.4 GB", rx_text: "13.0 GB", tx_text: "3.4 GB" },
+  month_limit: { fraction: 0.082, percent_text: "8%", limit_text: "200 GB" },
+  peak: { rate_text: "12.7 Mbps", hour_text: "9 AM" },
   daily: daily(1),
   top_apps: [
     ["Google Chrome", 721],
@@ -249,11 +252,17 @@ const overview: Overview = {
     ["Slack", 134],
   ].map(([app, megabytes]) => ({ app: String(app), total: Number(megabytes) * MB, total_text: `${megabytes} MB` })),
   insights: [
-    { title: "On pace for about 140 GB this month", detail: "16.4 GB used so far, of your 200 GB limit", tone: "good" },
-    { title: "Usage steady week on week", detail: "34.5 GB in the last 7 days, 31.8 GB the week before", tone: "neutral" },
-    { title: "Dropbox uploaded 4.7 GB this week", detail: "More than it downloaded; backup and sync apps often do this.", tone: "warning" },
-    { title: "Busiest time: 9 PM – 10 PM", detail: "10% of the last 7 days' data", tone: "neutral" },
+    { symbol: "calendar", title: "On pace for about 140 GB this month", detail: "16.4 GB used so far, of your 200 GB limit", tone: "good" },
+    { symbol: "equal.circle", title: "Usage steady week on week", detail: "34.5 GB in the last 7 days, 31.8 GB the week before", tone: "neutral" },
+    { symbol: "arrow.up.circle", title: "Dropbox uploaded 4.7 GB this week", detail: "More than it downloaded; backup and sync apps often do this.", tone: "warning" },
+    { symbol: "clock", title: "Busiest time: 9 PM – 10 PM", detail: "10% of the last 7 days' data", tone: "neutral" },
   ],
+};
+
+const popover: Popover = {
+  today_text: overview.today.total_text,
+  month_text: overview.month.total_text,
+  month_limit: overview.month_limit,
   // `&costly=1` shows the costly-connection notice.
   costly:
     QUERY.get("costly") === "1"
@@ -266,18 +275,39 @@ const overview: Overview = {
           ],
         }
       : null,
+  apps: overview.top_apps,
+  throttle_on: false,
+  throttle_text: "10 Mbps down, 5 Mbps up",
 };
+
+/** Pictures come from a `pictures.json` file beside the page, which the snapshot script writes. */
+let pictures: Promise<Record<string, string>> | undefined;
+
+async function picture(args: Record<string, unknown>): Promise<ArrayBuffer> {
+  pictures ??= fetch("pictures.json").then((response) => (response.ok ? response.json() : {}));
+  const png = (await pictures)[`${args.kind}/${args.name}`];
+  if (png === undefined) throw new Error(`No picture of ${args.name}`);
+  return Uint8Array.from(atob(png), (character) => character.charCodeAt(0)).buffer;
+}
 
 // `&blocked=1` shows the Devices screen without Local Network access.
 const BLOCKED = QUERY.get("blocked") === "1";
-const DEVICES: [name: string, badge: string | null, online: boolean, host: number, first: string, last: string][] = [
-  ["Wi-Fi router", "Router", true, 1, "12 Sep 2026", "Now"],
-  ["Asha's MacBook Air", "This Mac", true, 4, "12 Sep 2026", "Now"],
-  ["Living room TV", null, true, 12, "14 Sep 2026", "Now"],
-  ["iPhone", null, true, 7, "12 Sep 2026", "Now"],
-  ["Unknown device", null, false, 23, "3 Dec 2026", "2 hours ago"],
-  ["Galaxy Tab S9", null, false, 15, "2 Oct 2026", "yesterday"],
-  ["Printer", null, false, 30, "20 Sep 2026", "6 days ago"],
+const DEVICES: [
+  name: string,
+  badge: string | null,
+  symbol: string,
+  online: boolean,
+  host: number,
+  first: string,
+  last: string,
+][] = [
+  ["Wi-Fi router", "Router", "wifi.router", true, 1, "12 Sep 2026", "Now"],
+  ["Asha's MacBook Air", "This Mac", "laptopcomputer", true, 4, "12 Sep 2026", "Now"],
+  ["Living room TV", null, "tv", true, 12, "14 Sep 2026", "Now"],
+  ["iPhone", null, "iphone", true, 7, "12 Sep 2026", "Now"],
+  ["Unknown device", null, "questionmark.circle", false, 23, "3 Dec 2026", "2 hours ago"],
+  ["Galaxy Tab S9", null, "ipad", false, 15, "2 Oct 2026", "yesterday"],
+  ["Printer", null, "questionmark.circle", false, 30, "20 Sep 2026", "6 days ago"],
 ];
 
 const devices: Devices = {
@@ -287,11 +317,12 @@ const devices: Devices = {
   blocked: BLOCKED,
   rows: BLOCKED
     ? []
-    : DEVICES.map(([name, badge, online, host, first_seen_text, last_seen_text]) => ({
+    : DEVICES.map(([name, badge, symbol, online, host, first_seen_text, last_seen_text]) => ({
         mac: `02:00:5e:10:00:${host.toString(16).padStart(2, "0")}`,
         name,
         label: "",
         badge,
+        symbol,
         online,
         ip: `192.168.1.${host}`,
         first_seen_text,
@@ -381,6 +412,13 @@ const live: Live = {
 
 const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   overview: () => overview,
+  popover: () => popover,
+  popover_height: () => null,
+  hide_popover: () => null,
+  open_dashboard: () => null,
+  quit: () => null,
+  picture,
+  show_history_file: () => null,
   live_chart: liveChart,
   // `&phone=1` shows the phone's wording.
   device: () => ({ phone: QUERY.get("phone") === "1" }),
@@ -409,4 +447,5 @@ export const mock: Backend = {
     return answer(args) as T;
   },
   onLive: async (handler) => handler(live),
+  onNavigate: async () => {},
 };

@@ -79,6 +79,20 @@ nav svg {
   stroke-linejoin: round;
 }
 
+/* Parts only the wide desktop layout shows (see mac.css), and their stand-ins everywhere else. */
+body.phone .mac-only {
+  display: none !important;
+}
+
+#page-popover {
+  display: none;
+}
+
+.group,
+.popup {
+  display: contents;
+}
+
 body:not(.phone) .phone-only,
 body.phone .desktop-only,
 body.phone .rate {
@@ -943,6 +957,10 @@ i.h0 {
 @media (max-width: 720px) {
   body {
     display: block;
+  }
+
+  .mac-only {
+    display: none !important;
   }
 
   nav {

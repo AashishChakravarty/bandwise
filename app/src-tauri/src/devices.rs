@@ -33,6 +33,8 @@ pub struct Row {
     /// The name the user gave it, or empty; the rename field starts from this.
     pub label: String,
     pub badge: Option<&'static str>,
+    /// The SF Symbol for the kind of device, guessed from its name.
+    pub symbol: &'static str,
     pub online: bool,
     pub ip: String,
     pub first_seen_text: String,
@@ -61,6 +63,25 @@ fn ago(seconds: f64) -> String {
         seconds if seconds < 86_400.0 => count(seconds / 3600.0, "hour"),
         seconds if seconds < 172_800.0 => "yesterday".to_string(),
         seconds => count(seconds / 86_400.0, "day"),
+    }
+}
+
+/// The SF Symbol for a device: the router's for the router, otherwise a guess from the name.
+fn symbol(name: &str, is_router: bool) -> &'static str {
+    let name = name.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    if is_router {
+        "wifi.router"
+    } else if has(&["tv"]) {
+        "tv"
+    } else if has(&["iphone", "phone", "android"]) {
+        "iphone"
+    } else if has(&["ipad", "tab"]) {
+        "ipad"
+    } else if has(&["mac", "laptop", "pc"]) {
+        "laptopcomputer"
+    } else {
+        "questionmark.circle"
     }
 }
 
@@ -100,6 +121,7 @@ where
                 .single()
                 .map_or_else(String::new, |date| date.format("%-d %b %Y").to_string());
             Row {
+                symbol: symbol(device.display_name(), badge == Some("Router")),
                 name: device.display_name().to_string(),
                 label: device.label.clone().unwrap_or_default(),
                 badge,
@@ -251,6 +273,11 @@ mod tests {
         assert_eq!(by_mac("02").badge, None);
         assert!(!by_mac("03").online);
         assert_eq!(by_mac("03").last_seen_text, "3 days ago");
+        let symbols = ["01", "02", "03"].map(|mac| by_mac(mac).symbol);
+        assert_eq!(symbols, ["wifi.router", "iphone", "tv"]);
+        assert_eq!(symbol("Galaxy Tab", false), "ipad");
+        assert_eq!(symbol("Asha's MacBook", false), "laptopcomputer");
+        assert_eq!(symbol("Unknown device", false), "questionmark.circle");
         assert_eq!(by_mac("03").first_seen_text, "1 Dec 2026");
 
         rename(&store, "aa:bb:cc:00:00:02", " ").expect("clear");

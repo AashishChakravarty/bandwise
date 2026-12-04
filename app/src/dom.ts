@@ -7,6 +7,11 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return found as T;
 }
 
+/** True in the wide desktop layout, which follows the native Mac app's sizes. */
+export function wideDesktop(): boolean {
+  return !document.body.classList.contains("phone") && matchMedia("(min-width: 721px)").matches;
+}
+
 /** A new element with a class and text. */
 export function element(tag: string, className = "", text = ""): HTMLElement {
   const made = document.createElement(tag);
@@ -52,11 +57,13 @@ export function choiceGroup(groupId: string, initial: string, choose: (value: st
 
 const problems: Record<string, string | null> = {};
 
-/** Shows or clears one source's problem in the alert banner. */
+/** Shows or clears one source's problem in the alert banner, and in the popover's footer. */
 export function report(source: "device" | "history" | "sampling" | "action", problem: string | null): void {
   problems[source] = problem;
   const text = Object.values(problems).filter(Boolean).join(" ");
   const banner = byId("problem");
   if (banner.textContent !== text) banner.textContent = text;
   banner.hidden = text === "";
+  setText("pop-problem-text", text);
+  byId("pop-problem").hidden = text === "";
 }

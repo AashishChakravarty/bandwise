@@ -45,6 +45,8 @@ export interface Total {
 }
 
 export interface Insight {
+  /** An SF Symbol name. */
+  symbol: string;
   title: string;
   detail: string;
   tone: "neutral" | "good" | "warning";
@@ -55,10 +57,27 @@ export interface Overview {
   week: Total;
   week_daily_average_text: string;
   month: Total;
+  month_limit: LimitUse | null;
+  peak: { rate_text: string; hour_text: string } | null;
   daily: Chart;
   top_apps: { app: string; total: number; total_text: string }[];
   insights: Insight[];
+}
+
+export interface LimitUse {
+  fraction: number;
+  percent_text: string;
+  limit_text: string;
+}
+
+export interface Popover {
+  today_text: string;
+  month_text: string;
+  month_limit: LimitUse | null;
   costly: { detail: string; apps: { app: string; total_text: string }[] } | null;
+  apps: { app: string; total: number; total_text: string }[];
+  throttle_on: boolean;
+  throttle_text: string;
 }
 
 export interface AppList {
@@ -133,6 +152,8 @@ export interface Devices {
     name: string;
     label: string;
     badge: string | null;
+    /** An SF Symbol name. */
+    symbol: string;
     online: boolean;
     ip: string;
     first_seen_text: string;
@@ -167,12 +188,17 @@ export interface Device {
 export interface Backend {
   call<T>(command: string, args?: Record<string, unknown>): Promise<T>;
   onLive(handler: (live: Live) => void): Promise<void>;
+  /** Calls `handler` with a screen's name when the popover asks the dashboard to show it. */
+  onNavigate(handler: (screen: string) => void): Promise<void>;
 }
 
 const app: Backend = {
   call: invoke,
   onLive: async (handler) => {
     await listen<Live>("live", (event) => handler(event.payload));
+  },
+  onNavigate: async (handler) => {
+    await listen<string>("navigate", (event) => handler(event.payload));
   },
 };
 
@@ -197,6 +223,11 @@ export function call<T>(command: string, args?: Record<string, unknown>): Promis
 /** Subscribes to live readings. */
 export function onLive(handler: (live: Live) => void): Promise<void> {
   return backend.onLive(handler);
+}
+
+/** Subscribes to the popover's requests for a screen. */
+export function onNavigate(handler: (screen: string) => void): Promise<void> {
+  return backend.onNavigate(handler);
 }
 
 /** Runs a command that changes something and shows its error, if any, in the alert banner. */

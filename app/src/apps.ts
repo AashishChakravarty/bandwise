@@ -4,7 +4,8 @@
  */
 import { act, call, type AppList, type Detail, type Live } from "./api";
 import { seriesChart } from "./charts";
-import { byId, changed, choiceGroup, element, setText } from "./dom";
+import { byId, changed, choiceGroup, element, setText, wideDesktop } from "./dom";
+import { appIcon, symbol } from "./pictures";
 
 const MIN_BUDGET_GB = 0.01;
 const MAX_BUDGET_GB = 1_000_000;
@@ -21,8 +22,10 @@ let reloadScreen = (): void => {};
 const limitInput = () => byId<HTMLInputElement>("budget-limit");
 const periodInputs = () => [...byId("budget-form").querySelectorAll<HTMLInputElement>("input[type=radio]")];
 
-function rateText(app: string): string {
-  return rates.get(app) ?? "Idle";
+function showRate(target: Element, app: string): void {
+  const text = rates.get(app) ?? "Idle";
+  if (target.textContent !== text) target.textContent = text;
+  target.classList.toggle("idle", !rates.has(app));
 }
 
 function renderList(list: AppList, current: string | null): void {
@@ -43,14 +46,17 @@ function renderList(list: AppList, current: string | null): void {
       const name = element("span", "app-name");
       name.append(element("span", "", row.app));
       if (row.over_budget) {
-        const mark = element("span", "over", "⚠");
+        const mark = element("span", "over");
+        mark.append(element("span", "not-mac", "⚠"), symbol("exclamationmark.triangle.fill", "warning mac-only"));
         mark.setAttribute("role", "img");
         mark.setAttribute("aria-label", "Over its data budget");
         mark.title = "Over its data budget";
         name.append(mark);
       }
+      const rate = element("span", "rate");
+      showRate(rate, row.app);
       const title = document.createElement("span");
-      title.append(name, element("span", "rate", rateText(row.app)));
+      title.append(name, rate);
 
       const share = element("span", "share");
       const bar = element("span", "bar");
@@ -61,6 +67,7 @@ function renderList(list: AppList, current: string | null): void {
       share.append(bar, element("span", "percent", row.share_text));
 
       link.append(
+        appIcon(row.app, "mac-only"),
         title,
         element("span", "number wide-only", row.rx_text),
         element("span", "number wide-only", row.tx_text),
@@ -90,15 +97,16 @@ function renderDetail(detail: Detail | null): void {
   byId("app-detail").hidden = detail === null;
   shownApp = detail?.app ?? null;
   if (!detail) return;
+  if (changed(byId("detail-icon"), detail.app)) byId("detail-icon").replaceChildren(appIcon(detail.app));
   setText("detail-name", detail.app);
   setText("detail-total", detail.total_text);
   setText("detail-down", detail.rx_text);
   setText("detail-up", detail.tx_text);
   seriesChart(byId("app-daily-chart"), `${detail.app}, data used per day over the last 30 days`, detail.daily, "bars", {
-    height: 170,
+    height: wideDesktop() ? 160 : 170,
   });
   seriesChart(byId("app-hourly-chart"), `${detail.app}, data used today by hour`, detail.hourly, "bars", {
-    height: 150,
+    height: wideDesktop() ? 140 : 150,
   });
 
   const budget = detail.budget;
@@ -146,8 +154,7 @@ export function live(reading: Live): void {
   rates = new Map(reading.apps.map((app) => [app.app, `↓ ${app.down_text}  ↑ ${app.up_text}`]));
   for (const link of byId("apps-list").querySelectorAll<HTMLElement>("a")) {
     const rate = link.querySelector(".rate");
-    const text = rateText(link.dataset.app ?? "");
-    if (rate && rate.textContent !== text) rate.textContent = text;
+    if (rate) showRate(rate, link.dataset.app ?? "");
   }
 }
 

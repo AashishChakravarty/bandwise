@@ -4,11 +4,14 @@
  * pointer or chosen with the arrow keys, and a visually hidden text alternative.
  */
 import type { Chart, Heatmap, Point } from "./api";
-import { element } from "./dom";
+import { element, wideDesktop } from "./dom";
 
 const SVG = "http://www.w3.org/2000/svg";
 const LABEL_CHAR_WIDTH = 6.4;
+const WIDE_LABEL_CHAR_WIDTH = 5.6;
 const HEAT_ROW_HEIGHT = 26;
+const WIDE_HEAT_ROW_HEIGHT = 33;
+const SPARKLINE_SAMPLES = 60;
 
 /** How a download and upload series is drawn. */
 export type Style = "bars" | "lines" | "points";
@@ -208,9 +211,12 @@ export function seriesChart(
     view.count = chart.points.length;
     view.columns = 0;
     view.draw = (width) => {
+      // The wide desktop layout has smaller axis text and starts a label at its slot's left edge, as the native Mac charts do.
+      const wide = wideDesktop();
+      const charWidth = wide ? WIDE_LABEL_CHAR_WIDTH : LABEL_CHAR_WIDTH;
       const ticks = chart.y_ticks;
       const top = ticks[ticks.length - 1]?.value || 1;
-      const left = Math.max(...ticks.map((tick) => tick.label.length), 1) * LABEL_CHAR_WIDTH + 10;
+      const left = Math.max(...ticks.map((tick) => tick.label.length), 1) * charWidth + 10;
       const [right, above, below] = [8, 10, 22];
       const plotWidth = Math.max(1, width - left - right);
       const plotHeight = height - above - below;
@@ -225,11 +231,16 @@ export function seriesChart(
           label(tick.label, left - 6, y(tick.value) + 4, "end"),
         );
       }
-      const widest = Math.max(...chart.x_marks.map((mark) => mark.label.length), 1) * LABEL_CHAR_WIDTH + 12;
+      const widest = Math.max(...chart.x_marks.map((mark) => mark.label.length), 1) * charWidth + (wide ? 8 : 12);
       let every = 1;
       while ((chart.x_marks.length / every) * widest > plotWidth) every *= 2;
       chart.x_marks.forEach((mark, index) => {
-        if (index % every === 0) root.append(label(mark.label, x(mark.slot), height - 6, "middle"));
+        if (index % every !== 0) return;
+        root.append(
+          wide
+            ? label(mark.label, x(mark.slot) - (style === "bars" ? slotWidth / 2 - 2 : 0), height - 6, "start")
+            : label(mark.label, x(mark.slot), height - 6, "middle"),
+        );
       });
 
       const cursor =
@@ -237,7 +248,7 @@ export function seriesChart(
           ? svg("rect", "band", { y: above, width: slotWidth, height: plotHeight })
           : svg("line", "rule", { y1: above, y2: above + plotHeight });
       root.append(cursor);
-      if (style === "bars") drawBars(root, chart.points, x, y, Math.max(1, Math.min(slotWidth * 0.72, 28)));
+      if (style === "bars") drawBars(root, chart.points, x, y, Math.max(1, Math.min(slotWidth * 0.72, wide ? 64 : 28)));
       else drawLines(root, chart.points, x, y, style === "points");
 
       view.locate = (pointerX) => {
@@ -324,17 +335,18 @@ export function heatmapChart(host: HTMLElement, name: string, data: Heatmap): vo
     view.columns = columns;
     view.draw = (width) => {
       const [left, gap, below] = [36, 3, 22];
+      const rowHeight = wideDesktop() ? WIDE_HEAT_ROW_HEIGHT : HEAT_ROW_HEIGHT;
       const cellWidth = Math.max(1, (width - left) / columns);
-      const height = data.rows.length * HEAT_ROW_HEIGHT + below;
+      const height = data.rows.length * rowHeight + below;
       const root = canvas(view, width, height);
       const corner = (index: number) => ({
         x: left + (index % columns) * cellWidth + gap / 2,
-        y: Math.floor(index / columns) * HEAT_ROW_HEIGHT + gap / 2,
+        y: Math.floor(index / columns) * rowHeight + gap / 2,
       });
-      const size = { width: Math.max(1, cellWidth - gap), height: HEAT_ROW_HEIGHT - gap, rx: 3 };
+      const size = { width: Math.max(1, cellWidth - gap), height: rowHeight - gap, rx: 3 };
 
       data.rows.forEach((row, index) =>
-        root.append(label(row.day, left - 8, index * HEAT_ROW_HEIGHT + HEAT_ROW_HEIGHT / 2 + 4, "end")),
+        root.append(label(row.day, left - 8, index * rowHeight + rowHeight / 2 + 4, "end")),
       );
       const every = cellWidth * 3 < 46 ? 6 : 3;
       data.hours.forEach((hour, index) => {
@@ -346,7 +358,7 @@ export function heatmapChart(host: HTMLElement, name: string, data: Heatmap): vo
 
       view.locate = (x, y) => {
         const column = Math.floor((x - left) / cellWidth);
-        const row = Math.floor(y / HEAT_ROW_HEIGHT);
+        const row = Math.floor(y / rowHeight);
         const inside = column >= 0 && column < columns && row >= 0 && row < data.rows.length;
         return inside ? row * columns + column : null;
       };
@@ -360,8 +372,28 @@ export function heatmapChart(host: HTMLElement, name: string, data: Heatmap): vo
         focus.setAttribute("y", String(at.y));
         tipRows(view.tip, cell.label, [["", "Used", cell.value_text]]);
         const above = at.y - view.tip.offsetHeight - 6;
-        placeTip(view, at.x + size.width / 2, above < 0 ? at.y + HEAT_ROW_HEIGHT + 2 : above);
+        placeTip(view, at.x + size.width / 2, above < 0 ? at.y + rowHeight + 2 : above);
       };
     };
   });
+}
+
+/** Draws the last two minutes of a live speed chart with no axes, for the menu bar popover. */
+export function sparkline(host: HTMLElement, chart: Chart, height: number): void {
+  const points = chart.points.slice(-SPARKLINE_SAMPLES);
+  const width = host.clientWidth;
+  if (width === 0 || points.length < 2) return;
+  const top = Math.max(1, ...points.map((point) => Math.max(point.down, point.up)));
+  const first = points[0].slot;
+  const span = Math.max(1, points[points.length - 1].slot - first);
+  const root = svg("svg", "", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
+  root.setAttribute("aria-label", chart.summary);
+  drawLines(
+    root,
+    points,
+    (slot) => ((slot - first) / span) * width,
+    (value) => 1 + (height - 2) * (1 - value / top),
+    false,
+  );
+  host.replaceChildren(root);
 }

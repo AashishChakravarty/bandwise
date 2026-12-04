@@ -1,9 +1,11 @@
 //! Bandwise's Tauri shell: opens the usage database and the settings, runs the sampler, the device
-//! scan and speed tests, keeps the menu bar item current, sends usage and budget alerts and answers the
-//! interface's commands.
+//! scan and speed tests, keeps the menu bar item and its popover current, sends usage and budget
+//! alerts and answers the interface's commands.
 
 mod activity;
 mod alerts;
+#[cfg(target_os = "macos")]
+mod appkit;
 mod apps;
 mod charts;
 #[cfg(target_os = "macos")]
@@ -11,6 +13,8 @@ mod costly;
 mod database;
 mod devices;
 mod overview;
+#[cfg(target_os = "macos")]
+mod popover;
 mod sampler;
 mod settings;
 mod speed_test;
@@ -40,10 +44,6 @@ use crate::speed_test::{Runner, SpeedTests};
 
 #[cfg(target_os = "macos")]
 const TRAY_ID: &str = "main";
-#[cfg(target_os = "macos")]
-const TRAY_ICON: tauri::image::Image<'_> = tauri::include_image!("icons/tray.png");
-#[cfg(target_os = "macos")]
-const TRAY_ICON_COSTLY: tauri::image::Image<'_> = tauri::include_image!("icons/tray-costly.png");
 /// The argument the login item starts the app with, so it stays in the menu bar.
 #[cfg(target_os = "macos")]
 const LOGIN_ARGUMENT: &str = "--login";
@@ -62,6 +62,11 @@ pub struct AppState {
     store: Result<Mutex<Store>, String>,
     settings: Mutex<Settings>,
     settings_path: Option<PathBuf>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    database_path: Option<PathBuf>,
+    /// What the menu bar item shows now, so it is only redrawn when that changes.
+    #[cfg(target_os = "macos")]
+    menu_bar: Mutex<Option<(settings::MenuBarLabel, bool)>>,
     /// The last five minutes of live speed, oldest first.
     history: Mutex<VecDeque<Sample>>,
     problem: Mutex<Option<String>>,
@@ -97,6 +102,7 @@ impl AppState {
                 std::process::exit(0)
             })
         });
+        let database_path = path.as_ref().ok().cloned();
         let store = path
             .and_then(|path| Store::open(path).map_err(|error| error.to_string()))
             .map(Mutex::new)
@@ -113,6 +119,9 @@ impl AppState {
             store,
             settings: Mutex::new(settings),
             settings_path,
+            database_path,
+            #[cfg(target_os = "macos")]
+            menu_bar: Mutex::new(None),
             history: Mutex::new(VecDeque::with_capacity(LIVE_SAMPLES)),
             problem: Mutex::new(None),
             revision: AtomicU64::new(0),
@@ -146,21 +155,14 @@ impl AppState {
         *lock(&self.costly)
     }
 
-    /// Takes a change of the connection's cost: the menu bar icon and the Overview follow it.
+    /// Takes a change of the connection's cost: the menu bar item and the popover follow it.
     #[cfg(target_os = "macos")]
     fn set_costly(&self, reason: Option<&'static str>) {
         if std::mem::replace(&mut *lock(&self.costly), reason) == reason {
             return;
         }
-        if let Some(tray) = self.app.tray_by_id(TRAY_ID) {
-            let icon = if reason.is_some() {
-                TRAY_ICON_COSTLY
-            } else {
-                TRAY_ICON
-            };
-            let _ = tray.set_icon_templated(Some(icon));
-        }
         self.revision.fetch_add(1, Ordering::Relaxed);
+        self.update_menu_bar();
     }
 
     /// Looks for devices on the local network and records the ones that answer. Does nothing while
@@ -264,22 +266,37 @@ impl AppState {
         let _ = self.app.emit("live", live);
     }
 
-    /// Sets the menu bar item's text from the latest reading, in the style chosen in Settings.
+    /// Draws the menu bar item from the latest reading, in the style chosen in Settings, with the
+    /// hotspot mark while the connection is costly.
     #[cfg(target_os = "macos")]
     fn update_menu_bar(&self) {
-        let Some(tray) = self.app.tray_by_id(TRAY_ID) else {
-            return;
-        };
         let (down, up) = lock(&self.history)
             .back()
             .map_or((0, 0), |sample| (sample.down, sample.up));
-        let settings = lock(&self.settings).clone();
-        let title = settings.menu_bar_title(down, up, || {
+        let label = lock(&self.settings).menu_bar_label(down, up, || {
             self.store()
                 .and_then(|store| overview::today_text(&store, Local::now().date_naive()))
                 .unwrap_or_else(|_| "–".to_string())
         });
-        let _ = tray.set_title(title);
+        let shown = (label, self.costly().is_some());
+        {
+            let mut current = lock(&self.menu_bar);
+            if current.as_ref() == Some(&shown) {
+                return;
+            }
+            *current = Some(shown.clone());
+        }
+        let app = self.app.clone();
+        let _ = self.app.run_on_main_thread(move || {
+            let (Some(tray), Some((rgba, width, height))) = (
+                app.tray_by_id(TRAY_ID),
+                appkit::menu_bar_image(&shown.0, shown.1),
+            ) else {
+                return;
+            };
+            let image = tauri::image::Image::new_owned(rgba, width, height);
+            let _ = tray.set_icon_templated(Some(image));
+        });
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -333,9 +350,122 @@ fn device() -> Device {
 /// The Overview screen's history data.
 #[tauri::command(async)]
 fn overview(state: State<'_>) -> Result<Overview, String> {
-    let monthly_limit_gb = lock(&state.settings).monthly_limit_gb;
-    let costly = *lock(&state.costly);
-    overview::load(&*state.store()?, &Local::now(), monthly_limit_gb, costly)
+    let (monthly_limit_gb, bits) = {
+        let settings = lock(&state.settings);
+        (settings.monthly_limit_gb, settings.speed_in_bits)
+    };
+    overview::load(&*state.store()?, &Local::now(), monthly_limit_gb, bits)
+}
+
+/// The menu bar popover's history data: totals, the period's top apps and the speed limit's state.
+#[tauri::command(async)]
+fn popover(state: State<'_>, period: Span) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let settings = lock(&state.settings).clone();
+        let shown = popover::load(
+            &*state.store()?,
+            Local::now().date_naive(),
+            period,
+            &settings,
+            state.costly(),
+        )?;
+        serde_json::to_value(shown).map_err(|error| error.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (state, period);
+        Err("The popover belongs to the Mac's menu bar.".to_string())
+    }
+}
+
+/// Fits the popover's window to its content, `height` points tall.
+#[tauri::command(async)]
+fn popover_height(app: AppHandle, height: f64) {
+    #[cfg(target_os = "macos")]
+    popover::set_height(&app, height);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, height);
+}
+
+/// Closes the popover.
+#[tauri::command(async)]
+fn hide_popover(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    popover::hide(&app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// Closes the popover and shows the dashboard window, on the screen named by `section` if any.
+#[tauri::command(async)]
+fn open_dashboard(app: AppHandle, section: Option<String>) {
+    #[cfg(target_os = "macos")]
+    {
+        popover::hide(&app);
+        if let Some(section) = section {
+            let _ = app.emit_to("main", "navigate", section);
+        }
+        show_main_window(&app);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, section);
+}
+
+/// Quits the app.
+#[tauri::command(async)]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// A picture for the interface as PNG data: the SF Symbol called `name` (`kind` "symbol"), or the
+/// icon of the app called `name` (`kind` "app").
+#[tauri::command(async)]
+fn picture(state: State<'_>, kind: String, name: String) -> Result<tauri::ipc::Response, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let png = match kind.as_str() {
+            "symbol" => appkit::symbol_png(&name),
+            "app" => {
+                let paths = state
+                    .store()
+                    .and_then(|store| store.app_paths().map_err(charts::text))
+                    .unwrap_or_default();
+                appkit::app_icon_png(paths.get(&name).map(String::as_str))
+            }
+            _ => None,
+        };
+        png.map(tauri::ipc::Response::new)
+            .ok_or_else(|| format!("There is no {kind} picture called {name}."))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (state, kind, name);
+        Err("Pictures come from macOS.".to_string())
+    }
+}
+
+/// Shows the history file in the Finder.
+#[tauri::command(async)]
+fn show_history_file(state: State<'_>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let path = state
+            .database_path
+            .as_ref()
+            .ok_or("There is no history file.")?;
+        std::process::Command::new("/usr/bin/open")
+            .arg("-R")
+            .arg(path)
+            .status()
+            .map(|_| ())
+            .map_err(|error| format!("Could not open the Finder: {error}"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = state;
+        Err("The history file is shown on a Mac only.".to_string())
+    }
 }
 
 /// Live speed over the last five minutes.
@@ -560,41 +690,32 @@ fn set_settings(state: State<'_>, choices: Choices) -> Result<(), String> {
     Ok(())
 }
 
+/// Shows the dashboard window. While it is open the app is in the Dock and the app switcher.
 #[cfg(target_os = "macos")]
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
 }
 
-/// Adds the menu bar item: its title shows live speed, a click opens the window, and its menu can quit.
+/// Adds the menu bar item; a click opens or closes the popover under it.
 #[cfg(target_os = "macos")]
 fn build_tray(app: &AppHandle) -> tauri::Result<tauri::tray::TrayIcon> {
-    use tauri::menu::{Menu, MenuItem};
-    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let open = MenuItem::with_id(app, "open", "Open Bandwise", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Bandwise", true, None::<&str>)?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon_templated(TRAY_ICON)
         .tooltip("Bandwise: download and upload speed")
-        .menu(&Menu::with_items(app, &[&open, &quit])?)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_main_window(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
-                show_main_window(tray.app_handle());
+                popover::toggle(tray.app_handle(), rect);
             }
         })
         .build(app)
@@ -608,6 +729,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         // A menu bar app: no Dock icon, and no window when it starts at login.
         app.set_activation_policy(tauri::ActivationPolicy::Accessory)?;
         build_tray(app)?;
+        popover::build(app)?;
         if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
             show_main_window(app);
         }
@@ -646,6 +768,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             device,
             overview,
+            popover,
+            popover_height,
+            hide_popover,
+            open_dashboard,
+            quit,
+            picture,
+            show_history_file,
             live_chart,
             apps,
             app_detail,
@@ -664,11 +793,22 @@ pub fn run() {
             set_open_at_login
         ]);
     #[cfg(desktop)]
-    let builder = builder.on_window_event(|window, event| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+    let builder = builder.on_window_event(|window, event| match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             let _ = window.hide();
+            #[cfg(target_os = "macos")]
+            if window.label() == "main" {
+                let _ = window
+                    .app_handle()
+                    .set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
         }
+        #[cfg(target_os = "macos")]
+        tauri::WindowEvent::Focused(false) if window.label() == popover::LABEL => {
+            popover::hide(window.app_handle());
+        }
+        _ => {}
     });
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|app, event| match event {

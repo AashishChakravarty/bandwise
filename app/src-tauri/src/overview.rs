@@ -1,18 +1,20 @@
-//! The Overview screen's data: period totals, the last 30 days, today's top apps and the insights.
+//! The Overview screen's data: period totals, today's peak speed, the last 30 days, today's top apps
+//! and the insights.
 
 use std::fmt::Display;
 
 use bandwise_core::{
-    AppUsage, Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, make_insights,
+    AppUsage, Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, format_rate,
+    make_insights,
 };
 use chrono::{DateTime, Datelike, Days, NaiveDate, TimeZone};
 use serde::Serialize;
 
 use crate::charts::{self, Chart};
 
-const TOP_APPS: usize = 6;
-const COSTLY_APPS: usize = 3;
+pub const TOP_APPS: usize = 6;
 const DAILY_CHART_DAYS: u64 = 30;
+const GIGABYTE: f64 = (1u64 << 30) as f64;
 
 /// Bytes received and sent over a period, with display text.
 #[derive(Debug, Serialize)]
@@ -32,11 +34,20 @@ pub struct AppRow {
     pub total_text: String,
 }
 
-/// Shown while the connection is costly: what such connections carried today, and for which apps.
+/// How far the month's usage is into the monthly limit.
 #[derive(Debug, Serialize)]
-pub struct Costly {
-    pub detail: String,
-    pub apps: Vec<AppRow>,
+pub struct LimitUse {
+    /// Used bytes over the limit; above 1 once the limit is passed.
+    pub fraction: f64,
+    pub percent_text: String,
+    pub limit_text: String,
+}
+
+/// The fastest download today.
+#[derive(Debug, Serialize)]
+pub struct Peak {
+    pub rate_text: String,
+    pub hour_text: String,
 }
 
 /// Everything the Overview screen shows from stored history.
@@ -46,14 +57,18 @@ pub struct Overview {
     pub week: Total,
     pub week_daily_average_text: String,
     pub month: Total,
+    /// `None` when no monthly limit is set.
+    pub month_limit: Option<LimitUse>,
+    /// `None` before today's first speed sample.
+    pub peak: Option<Peak>,
     /// Bytes per day over the last 30 days.
     pub daily: Chart,
     pub top_apps: Vec<AppRow>,
     pub insights: Vec<Insight>,
-    pub costly: Option<Costly>,
 }
 
-fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
+/// The first `count` apps as rows.
+pub fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
     apps.iter()
         .take(count)
         .map(|app| AppRow {
@@ -64,61 +79,75 @@ fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
         .collect()
 }
 
+/// The month's usage against the monthly limit in gigabytes; `None` when the limit is 0 (off).
+pub fn limit_use(month_bytes: i64, monthly_limit_gb: f64) -> Option<LimitUse> {
+    (monthly_limit_gb > 0.0).then(|| {
+        let fraction = month_bytes as f64 / (monthly_limit_gb * GIGABYTE);
+        LimitUse {
+            fraction,
+            percent_text: format!("{}%", (fraction * 100.0).round() as i64),
+            limit_text: format!("{} GB", monthly_limit_gb as i64),
+        }
+    })
+}
+
+/// Bytes received and sent from the day `from` up to and including `today`.
+pub fn total(store: &Store, from: NaiveDate, today: NaiveDate) -> Result<Total, String> {
+    let rows = store
+        .totals(
+            Grain::Day,
+            &date_key(from),
+            &date_key(charts::next_day(today)),
+            None,
+        )
+        .map_err(text)?;
+    let rx = rows
+        .iter()
+        .fold(0i64, |sum, row| sum.saturating_add(row.rx));
+    let tx = rows
+        .iter()
+        .fold(0i64, |sum, row| sum.saturating_add(row.tx));
+    Ok(Total {
+        rx,
+        tx,
+        total_text: format_bytes(rx.saturating_add(tx)),
+        rx_text: format_bytes(rx),
+        tx_text: format_bytes(tx),
+    })
+}
+
 /// Reads the Overview data as of `now`; day boundaries follow its time zone. The monthly limit (in
-/// gigabytes, 0 for none) feeds the month's forecast insight. `costly_reason` says why the current
-/// connection is costly, if it is.
+/// gigabytes, 0 for none) feeds the month's tile and forecast insight. Speeds are in bits per second
+/// when `bits` is set.
 pub fn load<Tz: TimeZone>(
     store: &Store,
     now: &DateTime<Tz>,
     monthly_limit_gb: f64,
-    costly_reason: Option<&str>,
+    bits: bool,
 ) -> Result<Overview, String> {
     let today = now.date_naive();
     let days_ago = |days: u64| date_key(today.checked_sub_days(Days::new(days)).unwrap_or(today));
     let tomorrow = date_key(today.checked_add_days(Days::new(1)).unwrap_or(today));
     let today_key = date_key(today);
     let month_start = today.with_day(1).unwrap_or(today);
-    let total = |from: &str| -> Result<Total, String> {
-        let rows = store
-            .totals(Grain::Day, from, &tomorrow, None)
-            .map_err(text)?;
-        let rx = rows
-            .iter()
-            .fold(0i64, |sum, row| sum.saturating_add(row.rx));
-        let tx = rows
-            .iter()
-            .fold(0i64, |sum, row| sum.saturating_add(row.tx));
-        Ok(Total {
-            rx,
-            tx,
-            total_text: format_bytes(rx.saturating_add(tx)),
-            rx_text: format_bytes(rx),
-            tx_text: format_bytes(tx),
-        })
-    };
-
-    let week = total(&days_ago(6))?;
+    let week = total(
+        store,
+        today.checked_sub_days(Days::new(6)).unwrap_or(today),
+        today,
+    )?;
+    let month = total(store, month_start, today)?;
+    let peak = charts::peaks(store, today, bits)?
+        .points
+        .into_iter()
+        .max_by_key(|point| point.down)
+        .map(|point| Peak {
+            rate_text: format_rate(point.down, bits),
+            hour_text: point.label,
+        });
     let apps_today = store
         .usage_by_app(&today_key, &tomorrow, false)
         .map_err(text)?;
     let top_apps = app_rows(&apps_today, TOP_APPS);
-    let costly = costly_reason
-        .map(|reason| {
-            let apps = store
-                .usage_by_app(&today_key, &tomorrow, true)
-                .map_err(text)?;
-            let used = apps
-                .iter()
-                .fold(0i64, |sum, app| sum.saturating_add(app.total()));
-            Ok::<_, String>(Costly {
-                detail: format!(
-                    "{reason} · {} used on costly connections today",
-                    format_bytes(used)
-                ),
-                apps: app_rows(&apps, COSTLY_APPS),
-            })
-        })
-        .transpose()?;
     let history_start = month_start.min(today.checked_sub_days(Days::new(15)).unwrap_or(today));
     let insights = make_insights(&InsightInput {
         now: now.clone(),
@@ -137,14 +166,15 @@ pub fn load<Tz: TimeZone>(
     });
 
     Ok(Overview {
-        today: total(&today_key)?,
+        today: total(store, today, today)?,
         week_daily_average_text: format_bytes(week.rx.saturating_add(week.tx) / 7),
         week,
-        month: total(&date_key(month_start))?,
+        month_limit: limit_use(month.rx.saturating_add(month.tx), monthly_limit_gb),
+        month,
+        peak,
         daily: charts::daily(store, today, DAILY_CHART_DAYS, None)?,
         top_apps,
         insights,
-        costly,
     })
 }
 
@@ -215,16 +245,25 @@ mod tests {
                 true,
             )
             .expect("costly usage");
-        let overview = load(&store, &now, 0.0, None).expect("overview");
-        assert!(overview.costly.is_none());
-        let limited = load(&store, &now, 0.001, Some("Low Data Mode")).expect("overview");
-        let costly = limited.costly.expect("costly");
+        store
+            .record_peak("2026-12-04 09", 250_000, 1_000)
+            .expect("peak");
+        store
+            .record_peak("2026-12-04 10", 125_000, 9_000)
+            .expect("peak");
+        let overview = load(&store, &now, 0.0, true).expect("overview");
+        assert!(overview.month_limit.is_none());
+        let peak = overview.peak.as_ref().expect("peak");
         assert_eq!(
-            costly.detail,
-            "Low Data Mode · 1.5 KB used on costly connections today"
+            (peak.rate_text.as_str(), peak.hour_text.as_str()),
+            ("2.0 Mbps", "9\u{202f}AM")
         );
-        assert_eq!(costly.apps[0].app, "Zoom");
-        assert_eq!(costly.apps.len(), 2);
+        let limited = load(&store, &now, 0.001, false).expect("overview");
+        let limit = limited.month_limit.as_ref().expect("limit");
+        assert_eq!(
+            (limit.percent_text.as_str(), limit.limit_text.as_str()),
+            ("1%", "0 GB")
+        );
         assert!(format!("{:?}", limited.insights).contains("limit"));
         assert!(!format!("{:?}", overview.insights).contains("limit"));
         assert_eq!(
