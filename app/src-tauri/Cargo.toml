@@ -1,6 +1,6 @@
 [package]
 name = "bandwise"
-version = "1.1.0"
+version = "1.0.0"
 description = "Tracks this device's internet usage per app."
 edition = "2024"
 publish = false
