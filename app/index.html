@@ -23,6 +23,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10" /></svg>
         Activity
       </a>
+      <a href="#devices" class="desktop-only">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v9H3zM1 17h16M18 9h4v11h-4z" /></svg>
+        Devices
+      </a>
+      <a href="#speedtest" class="desktop-only">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l-3-7M4 20h16" /></svg>
+        Speed Test
+      </a>
       <a href="#settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" /></svg>
         Settings
@@ -37,6 +45,12 @@
           <h1 id="overview-title">Overview</h1>
           <p class="secondary">Internet use on this device</p>
         </header>
+
+        <section class="card notice" id="costly" aria-labelledby="costly-heading" hidden>
+          <h2 id="costly-heading"><span aria-hidden="true">⚠</span> Costly connection</h2>
+          <p class="secondary" id="costly-detail"></p>
+          <ul id="costly-apps" class="rows"></ul>
+        </section>
 
         <div class="tiles">
           <article class="card">
@@ -103,11 +117,23 @@
             <h1 id="apps-title">Apps</h1>
             <p class="secondary" id="apps-subtitle">&nbsp;</p>
           </div>
-          <div class="segmented" id="apps-period" role="group" aria-label="Period">
-            <button type="button" value="today">Today</button>
-            <button type="button" value="week">7 Days</button>
-            <button type="button" value="thirty_days">30 Days</button>
-            <button type="button" value="month">This Month</button>
+          <div class="controls">
+            <div
+              class="segmented"
+              id="apps-connections"
+              role="group"
+              aria-label="Connections"
+              title="Costly connections are Personal Hotspot, cellular and Low Data Mode networks."
+            >
+              <button type="button" value="all">All connections</button>
+              <button type="button" value="costly">Costly only</button>
+            </div>
+            <div class="segmented" id="apps-period" role="group" aria-label="Period">
+              <button type="button" value="today">Today</button>
+              <button type="button" value="week">7 Days</button>
+              <button type="button" value="thirty_days">30 Days</button>
+              <button type="button" value="month">This Month</button>
+            </div>
           </div>
         </header>
 
@@ -224,6 +250,107 @@
         </section>
       </section>
 
+      <section id="page-devices" class="page" aria-labelledby="devices-title" hidden>
+        <header class="with-controls">
+          <div>
+            <h1 id="devices-title">Devices</h1>
+            <p class="secondary" id="devices-subtitle">&nbsp;</p>
+          </div>
+          <div class="controls">
+            <span class="secondary" id="devices-scanned"></span>
+            <button type="button" id="devices-scan">Scan Now</button>
+          </div>
+        </header>
+
+        <p class="secondary">
+          Only your router knows how much data each device uses. This list shows which devices are on the network and
+          when they were last seen.
+        </p>
+
+        <section class="card notice" id="devices-blocked" aria-labelledby="blocked-heading" hidden>
+          <h2 id="blocked-heading"><span aria-hidden="true">⚠</span> Bandwise needs Local Network access to see devices</h2>
+          <p class="secondary">
+            Turn on Bandwise in System Settings › Privacy &amp; Security › Local Network, then press Scan Now.
+          </p>
+          <div class="buttons">
+            <button type="button" id="devices-open-settings">Open Local Network Settings</button>
+          </div>
+        </section>
+
+        <section class="card list-part" aria-labelledby="devices-title">
+          <div class="device-row device-head" aria-hidden="true">
+            <span>Device</span>
+            <span class="wide-only">IP address</span>
+            <span class="wide-only">Hardware address</span>
+            <span class="wide-only">First seen</span>
+            <span>Last seen</span>
+          </div>
+          <ul id="devices-list" class="device-list"></ul>
+          <p class="secondary empty" id="devices-empty">
+            No devices found yet. Press Scan Now, and allow Local Network access if macOS asks.
+          </p>
+        </section>
+      </section>
+
+      <section id="page-speedtest" class="page" aria-labelledby="speedtest-title" hidden>
+        <header class="with-controls">
+          <div>
+            <h1 id="speedtest-title">Speed Test</h1>
+            <p class="secondary">How fast your broadband is, measured by macOS</p>
+          </div>
+          <button type="button" id="speedtest-run" class="primary">Run Speed Test</button>
+        </header>
+
+        <div class="tiles">
+          <article class="card">
+            <h2>Download</h2>
+            <p class="value" id="speed-down">–</p>
+            <p class="secondary" id="speed-down-caption">&nbsp;</p>
+          </article>
+          <article class="card">
+            <h2>Upload</h2>
+            <p class="value" id="speed-up">–</p>
+            <p class="secondary" id="speed-up-caption">&nbsp;</p>
+          </article>
+          <article class="card">
+            <h2>Latency</h2>
+            <p class="value" id="speed-latency">–</p>
+            <p class="secondary">Idle round trip; lower is better</p>
+          </article>
+          <article class="card">
+            <h2>Responsiveness</h2>
+            <p class="value" id="speed-rpm">–</p>
+            <p class="secondary">Round trips per minute under load; higher is better</p>
+          </article>
+        </div>
+
+        <section class="card" aria-labelledby="speed-history-heading">
+          <h2 id="speed-history-heading">History</h2>
+          <p class="secondary">Each test uses about 80 MB of data</p>
+          <p class="legend" id="speed-legend">
+            <span><i class="swatch down round"></i>Download</span>
+            <span><i class="swatch up"></i>Upload</span>
+          </p>
+          <div class="chart" id="speed-chart"></div>
+          <p class="secondary empty" id="speed-hint" hidden></p>
+        </section>
+
+        <section class="card" id="speed-results-card" aria-labelledby="speed-results-heading" hidden>
+          <h2 id="speed-results-heading">Results</h2>
+          <table class="results">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Download</th>
+                <th scope="col">Upload</th>
+                <th scope="col">Latency</th>
+              </tr>
+            </thead>
+            <tbody id="speed-results"></tbody>
+          </table>
+        </section>
+      </section>
+
       <section id="page-settings" class="page narrow" aria-labelledby="settings-title" hidden>
         <header>
           <h1 id="settings-title">Settings</h1>
@@ -278,6 +405,53 @@
                 Drives the forecast on the Overview; 0 turns it off.
               </span>
             </p>
+          </section>
+
+          <section class="card desktop-only" aria-labelledby="throttle-heading">
+            <h2 id="throttle-heading">Speed limit</h2>
+            <label class="field">
+              <span>Limit this Mac's speed</span>
+              <input id="throttle-on" type="checkbox" role="switch" aria-describedby="throttle-about" />
+            </label>
+            <label class="field">
+              <span>Download</span>
+              <span class="unit-field">
+                <input id="throttle-down" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-describedby="throttle-hint throttle-about" />
+                Mbps
+              </span>
+            </label>
+            <label class="field">
+              <span>Upload</span>
+              <span class="unit-field">
+                <input id="throttle-up" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-describedby="throttle-hint throttle-about" />
+                Mbps
+              </span>
+            </label>
+            <p class="problem-text" id="throttle-hint" hidden>Enter a whole number from 1 to 10,000 Mbps</p>
+            <p class="secondary" id="throttle-about">
+              Caps every app on this Mac. Turning it on or off asks for your administrator password. Change the
+              numbers while it is off.
+            </p>
+          </section>
+
+          <section class="card desktop-only" aria-labelledby="scan-heading">
+            <h2 id="scan-heading">Devices</h2>
+            <label class="field">
+              <span>Look for devices every 5 minutes</span>
+              <input id="scan-devices" type="checkbox" role="switch" aria-describedby="scan-about" />
+            </label>
+            <p class="secondary" id="scan-about">
+              Sends one empty packet to each address on your home network so devices show up. Only runs on private
+              networks of up to 1,024 addresses.
+            </p>
+          </section>
+
+          <section class="card desktop-only" aria-labelledby="general-heading">
+            <h2 id="general-heading">General</h2>
+            <label class="field">
+              <span>Open at login</span>
+              <input id="open-at-login" type="checkbox" role="switch" />
+            </label>
           </section>
         </form>
 

@@ -1,15 +1,26 @@
 /**
  * Starts the interface: asks about the device, picks the screen named in the address (`#overview`, `#apps`, `#apps/<app>`,
- * `#activity`, `#settings`), reloads it when stored history changes and passes live readings on.
+ * `#activity`, `#devices`, `#speedtest`, `#settings`), reloads it when stored history changes and
+ * passes live readings on.
  */
 import { call, connect, onLive, type Device, type Live } from "./api";
 import * as activity from "./activity";
 import * as apps from "./apps";
+import * as devices from "./devices";
 import { byId, report } from "./dom";
 import * as overview from "./overview";
 import * as settings from "./settings";
+import * as speedtest from "./speedtest";
 
-const SCREENS: Record<string, { load: () => Promise<() => void> }> = { overview, apps, activity, settings };
+const SCREENS: Record<string, { load: () => Promise<() => void> }> = {
+  overview,
+  apps,
+  activity,
+  devices,
+  speedtest,
+  settings,
+};
+const MAC_ONLY = ["devices", "speedtest"];
 
 let screen = "overview";
 let shownRevision = -1;
@@ -48,7 +59,8 @@ async function checkDevice(): Promise<void> {
 function route(): void {
   const [name, ...rest] = location.hash.slice(1).split("/");
   const before = screen;
-  screen = name in SCREENS ? name : "overview";
+  const known = name in SCREENS && !(document.body.classList.contains("phone") && MAC_ONLY.includes(name));
+  screen = known ? name : "overview";
   let app: string | null = null;
   try {
     app = rest.length > 0 && rest[0] !== "" ? decodeURIComponent(rest.join("/")) : null;
@@ -80,6 +92,8 @@ async function start(): Promise<void> {
   const reload = () => refresh(true);
   apps.init(reload);
   activity.init(reload);
+  devices.init(reload);
+  speedtest.init(reload);
   settings.init(reload);
   window.addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", () => refresh());

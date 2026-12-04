@@ -3,7 +3,21 @@
  * `api.ts` loads this module only outside production builds, so it is not part of the app. Its numbers
  * and their formatting are stand-ins for what the Rust side sends.
  */
-import type { Activity, AppList, Backend, Chart, Detail, Heatmap, Live, Overview, Point, Settings, Tick } from "./api";
+import type {
+  Activity,
+  AppList,
+  Backend,
+  Chart,
+  Detail,
+  Devices,
+  Heatmap,
+  Live,
+  Overview,
+  Point,
+  Settings,
+  SpeedTests,
+  Tick,
+} from "./api";
 
 const MB = 1 << 20;
 const GB = 1 << 30;
@@ -168,11 +182,12 @@ const APPS: [name: string, down: number, up: number, live: [number, number] | nu
   ["Mail", 778 * MB, 234 * MB, null],
 ];
 
-function appList(): AppList {
-  const total = APPS.reduce((sum, [, down, up]) => sum + down + up, 0);
+function appList(args: Record<string, unknown>): AppList {
+  const apps = args.costly_only ? APPS.slice(1, 4) : APPS;
+  const total = apps.reduce((sum, [, down, up]) => sum + down + up, 0);
   return {
-    subtitle: `${APPS.length} apps used ${bytes(total)} (7 days)`,
-    rows: APPS.map(([app, down, up]) => ({
+    subtitle: `${apps.length} apps used ${bytes(total)}${args.costly_only ? " on costly connections" : ""} (7 days)`,
+    rows: apps.map(([app, down, up]) => ({
       app,
       rx_text: bytes(down),
       tx_text: bytes(up),
@@ -239,14 +254,121 @@ const overview: Overview = {
     { title: "Dropbox uploaded 4.7 GB this week", detail: "More than it downloaded; backup and sync apps often do this.", tone: "warning" },
     { title: "Busiest time: 9 PM – 10 PM", detail: "10% of the last 7 days' data", tone: "neutral" },
   ],
+  // `&costly=1` shows the costly-connection notice.
+  costly:
+    QUERY.get("costly") === "1"
+      ? {
+          detail: "Personal Hotspot or cellular · 412 MB used on costly connections today",
+          apps: [
+            { app: "zoom.us", total_text: "246 MB" },
+            { app: "Google Chrome", total_text: "121 MB" },
+            { app: "Slack", total_text: "45.0 MB" },
+          ],
+        }
+      : null,
 };
 
+// `&blocked=1` shows the Devices screen without Local Network access.
+const BLOCKED = QUERY.get("blocked") === "1";
+const DEVICES: [name: string, badge: string | null, online: boolean, host: number, first: string, last: string][] = [
+  ["Wi-Fi router", "Router", true, 1, "12 Sep 2026", "Now"],
+  ["Asha's MacBook Air", "This Mac", true, 4, "12 Sep 2026", "Now"],
+  ["Living room TV", null, true, 12, "14 Sep 2026", "Now"],
+  ["iPhone", null, true, 7, "12 Sep 2026", "Now"],
+  ["Unknown device", null, false, 23, "3 Dec 2026", "2 hours ago"],
+  ["Galaxy Tab S9", null, false, 15, "2 Oct 2026", "yesterday"],
+  ["Printer", null, false, 30, "20 Sep 2026", "6 days ago"],
+];
+
+const devices: Devices = {
+  subtitle: BLOCKED ? "0 online now, 0 seen on this network" : "4 online now, 7 seen on this network",
+  scanned_text: "Scanned 2 minutes ago",
+  scanning: false,
+  blocked: BLOCKED,
+  rows: BLOCKED
+    ? []
+    : DEVICES.map(([name, badge, online, host, first_seen_text, last_seen_text]) => ({
+        mac: `02:00:5e:10:00:${host.toString(16).padStart(2, "0")}`,
+        name,
+        label: "",
+        badge,
+        online,
+        ip: `192.168.1.${host}`,
+        first_seen_text,
+        last_seen_text,
+      })),
+};
+
+/** `&tests=1` shows the Speed Test screen with a history; without it, the screen before the first test. */
+function speedTests(): SpeedTests {
+  if (QUERY.get("tests") !== "1") {
+    return {
+      running: false,
+      download: { value: "–", caption: "No tests in the last 30 days" },
+      upload: { value: "–", caption: "No tests in the last 30 days" },
+      latency_text: "–",
+      responsiveness_text: "–",
+      chart: null,
+      chart_hint: "Run a test to start the history.",
+      results: [],
+    };
+  }
+  const mbps = (value: number) => `${value.toFixed(value >= 100 ? 0 : 1)} Mbps`;
+  const runs = Array.from({ length: 12 }, (_, slot) => ({
+    date: `${dayText((11 - slot) * 2, { day: "numeric", month: "short", year: "numeric" })}, 9:${String(10 + slot * 3)} PM`,
+    mark: dayText((11 - slot) * 2, { day: "numeric", month: "short" }),
+    down: 78 + noise(slot + 5) * 30,
+    up: 24 + noise(slot + 50) * 14,
+    latency: `${Math.round(14 + noise(slot + 90) * 12)} ms`,
+  }));
+  const points = runs.map((run, slot) => ({
+    slot,
+    label: `${run.date}, latency ${run.latency}`,
+    down: (run.down * 1e6) / 8,
+    up: (run.up * 1e6) / 8,
+    down_text: mbps(run.down),
+    up_text: mbps(run.up),
+    total_text: null,
+  }));
+  const latest = runs[runs.length - 1];
+  return {
+    running: false,
+    download: { value: mbps(latest.down), caption: "30-day average 93.4 Mbps" },
+    upload: { value: mbps(latest.up), caption: "30-day average 30.8 Mbps" },
+    latency_text: latest.latency,
+    responsiveness_text: "1140 RPM",
+    chart: rateChart(
+      runs.length,
+      points,
+      runs.flatMap((run, slot) => (slot % 2 === 0 ? [{ slot, label: run.mark }] : [])),
+      `12 tests. Latest: download ${mbps(latest.down)}, upload ${mbps(latest.up)}.`,
+    ),
+    chart_hint: null,
+    results: [...runs].reverse().map((run) => ({
+      date_text: run.date,
+      down_text: mbps(run.down),
+      up_text: mbps(run.up),
+      latency_text: run.latency,
+    })),
+  };
+}
+
 const settings: Settings = {
-  choices: { menu_bar_style: "stacked", speed_in_bits: true, daily_limit_gb: 0, monthly_limit_gb: 200 },
+  choices: {
+    menu_bar_style: "stacked",
+    speed_in_bits: true,
+    daily_limit_gb: 0,
+    monthly_limit_gb: 200,
+    scan_devices: true,
+    throttle_down_mbps: 10,
+    throttle_up_mbps: 5,
+  },
   budgets: [
     { app: "Dropbox", text: "512 MB per day" },
     { app: "Google Chrome", text: "40.0 GB per month" },
   ],
+  throttle_on: false,
+  open_at_login: true,
 };
 
 const live: Live = {
@@ -265,7 +387,15 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   apps: appList,
   app_detail: (args) => detail(args.app),
   activity,
+  devices: () => devices,
+  scan_devices: () => null,
+  open_local_network_settings: () => null,
+  rename_device: () => null,
+  speed_tests: speedTests,
+  run_speed_test: () => null,
   settings: () => settings,
+  set_throttle: () => null,
+  set_open_at_login: () => null,
   set_budget: () => null,
   remove_budget: () => null,
   set_settings: () => null,

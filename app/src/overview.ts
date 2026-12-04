@@ -1,4 +1,7 @@
-/** The Overview screen: period totals, live speed, the last 30 days, insights and today's top apps. */
+/**
+ * The Overview screen: period totals, live speed, the last 30 days, insights and today's top apps,
+ * and a notice while the connection is costly.
+ */
 import { call, type Chart, type Live, type Overview } from "./api";
 import { seriesChart } from "./charts";
 import { byId, element, setRows, setText } from "./dom";
@@ -15,6 +18,17 @@ function split(total: Overview["today"]): string {
 }
 
 function render(overview: Overview): void {
+  byId("costly").hidden = overview.costly === null;
+  if (overview.costly) {
+    setText("costly-detail", overview.costly.detail);
+    byId("costly-apps").replaceChildren(
+      ...overview.costly.apps.map((app) => {
+        const row = document.createElement("li");
+        row.append(element("span", "name", app.app), element("span", "amount", app.total_text));
+        return row;
+      }),
+    );
+  }
   setText("today-total", overview.today.total_text);
   setText("today-detail", split(overview.today));
   setText("week-total", overview.week.total_text);

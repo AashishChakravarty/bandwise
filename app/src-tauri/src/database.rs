@@ -2,6 +2,7 @@
 //! debug builds, or the file named by the `BANDWISE_DB` environment variable.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use bandwise_core::copy_database;
@@ -32,6 +33,20 @@ pub fn database_path(
         copy_database(&release, &dev).map_err(|error| error.to_string())?;
     }
     Ok(dev)
+}
+
+/// Claims the database at `path` for this process with a lock on a file beside it, so two copies of
+/// the app never sample into the same history. `Some(None)` when the lock file cannot be made (the
+/// app then runs unguarded) and `None` when another process holds the claim. The claim ends when
+/// the returned file is dropped or the process exits.
+pub fn claim(path: &Path) -> Option<Option<File>> {
+    let Ok(file) = File::create(path.with_extension("lock")) else {
+        return Some(None);
+    };
+    match file.try_lock() {
+        Err(std::fs::TryLockError::WouldBlock) => None,
+        _ => Some(Some(file)),
+    }
 }
 
 fn checked_override(path: PathBuf) -> Result<PathBuf, String> {
@@ -68,6 +83,22 @@ mod tests {
         assert!(check(dir.clone()).is_err());
         assert!(check(dir.join("missing/usage.sqlite")).is_err());
         assert_eq!(check(dir.join("x.sqlite")), Ok(dir.join("x.sqlite")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_database_is_claimed_by_one_holder_at_a_time() {
+        let dir = temp_dir("claim");
+        let path = dir.join("usage.sqlite");
+        let first = claim(&path).expect("free").expect("lock file");
+        assert!(claim(&path).is_none());
+        assert!(claim(&dir.join("usage-dev.sqlite")).is_some());
+        drop(first);
+        assert!(claim(&path).is_some());
+        assert!(matches!(
+            claim(&dir.join("missing/usage.sqlite")),
+            Some(None)
+        ));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

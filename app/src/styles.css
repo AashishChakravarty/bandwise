@@ -1,4 +1,4 @@
-/* Bandwise interface styles: navigation, the four screens and their charts, in light and dark mode. */
+/* Bandwise interface styles: navigation, the six screens and their charts, in light and dark mode. */
 
 :root {
   color-scheme: light dark;
@@ -200,12 +200,30 @@ dd {
   gap: 16px;
 }
 
-.with-controls {
+.with-controls,
+.controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+}
+
+.controls {
+  align-items: center;
+}
+
+.notice {
+  border-color: var(--warning);
+}
+
+.notice h2 {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.notice h2 span {
+  color: var(--warning);
 }
 
 .value {
@@ -320,6 +338,7 @@ input {
 
 button,
 select,
+input[type="text"],
 input[type="number"] {
   min-height: 32px;
   padding: 4px 12px;
@@ -335,6 +354,49 @@ button:disabled {
 
 button.destructive {
   color: var(--warning);
+}
+
+button.primary {
+  min-height: 36px;
+  padding-inline: 16px;
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: var(--line);
+  transition: background 0.15s;
+}
+
+input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: translate 0.15s;
+}
+
+input[role="switch"]:checked {
+  background: var(--download);
+}
+
+input[role="switch"]:checked::before {
+  translate: 16px;
+}
+
+input:disabled {
+  opacity: 0.55;
 }
 
 :focus-visible {
@@ -572,6 +634,115 @@ button.destructive {
   color: var(--secondary);
   font-size: 12px;
   text-align: right;
+}
+
+/* Devices and speed tests */
+
+.device-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px 140px 104px 104px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-list .device-row + .device-row {
+  border-top: 1px solid var(--line);
+}
+
+.device-head {
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.device-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.device-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-name input {
+  width: 100%;
+}
+
+.device-title button {
+  min-height: 28px;
+  padding-inline: 10px;
+}
+
+.badge {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--track);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.dot.online {
+  background: var(--good);
+}
+
+.narrow-only {
+  display: none;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.results {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.results th,
+.results td {
+  padding: 7px 0 7px 12px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.results th:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.results thead th {
+  border-top: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Charts */
@@ -860,9 +1031,24 @@ i.h0 {
     padding-block: 10px;
   }
 
+  .device-row {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: 8px;
+    padding-inline: 0;
+    font-size: 13px;
+  }
+
+  .controls {
+    width: 100%;
+  }
+
   .wide-only,
   .app-row .share .bar {
     display: none;
+  }
+
+  .narrow-only {
+    display: inline;
   }
 
   .share .percent {

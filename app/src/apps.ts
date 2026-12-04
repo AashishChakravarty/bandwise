@@ -11,6 +11,7 @@ const MAX_BUDGET_GB = 1_000_000;
 
 let period = "week";
 let sort = "total";
+let costlyOnly = false;
 /** The app named in the address; without one the first app of the list is shown. */
 let selected: string | null = null;
 let shownApp: string | null = null;
@@ -125,7 +126,7 @@ function renderDetail(detail: Detail | null): void {
 
 /** Fetches the list and the selected app's detail; the returned function shows them. */
 export async function load(): Promise<() => void> {
-  const list = await call<AppList>("apps", { period, sort });
+  const list = await call<AppList>("apps", { period, sort, costly_only: costlyOnly });
   const current = selected ?? list.rows[0]?.app ?? null;
   const detail = current === null ? null : await call<Detail>("app_detail", { app: current, period });
   return () => {
@@ -150,11 +151,15 @@ export function live(reading: Live): void {
   }
 }
 
-/** Wires the period switch, the sort buttons and the budget editor; `reload` refetches the screen. */
+/** Wires the connection and period switches, the sort buttons and the budget editor; `reload` refetches the screen. */
 export function init(reload: () => void): void {
   reloadScreen = reload;
   choiceGroup("apps-period", period, (value) => {
     period = value;
+    reload();
+  });
+  choiceGroup("apps-connections", "all", (value) => {
+    costlyOnly = value === "costly";
     reload();
   });
   choiceGroup("apps-sort", sort, (value) => {

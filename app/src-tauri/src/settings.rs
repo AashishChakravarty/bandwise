@@ -1,13 +1,16 @@
-//! The user's settings: menu bar style, speed unit and usage alert limits, kept with the period each
-//! usage alert was last sent for in a small JSON file beside the database.
+//! The user's settings: menu bar style, speed unit, usage alert limits, device scanning and the speed
+//! limit, kept with the period each usage alert was last sent for in a small JSON file beside the
+//! database.
 
 use std::path::{Path, PathBuf};
 
-use bandwise_core::format_rate;
+use bandwise_core::{format_rate, throttle};
 use serde::{Deserialize, Serialize};
 
 /// The largest limit a usage alert or an app budget accepts, in gigabytes.
 pub const MAX_LIMIT_GB: f64 = 1_000_000.0;
+
+const THROTTLE_MBPS: std::ops::RangeInclusive<u32> = 1..=10_000;
 
 /// What the menu bar item shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +39,14 @@ pub struct Settings {
     pub daily_alerted: String,
     /// The month (`yyyy-MM`) the monthly alert was last sent for.
     pub monthly_alerted: String,
+    /// Look for devices on the local network every five minutes.
+    pub scan_devices: bool,
+    /// The speed limit's download and upload caps in megabits per second.
+    pub throttle_down_mbps: u32,
+    pub throttle_up_mbps: u32,
+    /// The speed limit was turned on during the boot that started at `throttle_boot` (Unix seconds).
+    pub throttle_on: bool,
+    pub throttle_boot: i64,
 }
 
 impl Default for Settings {
@@ -47,6 +58,11 @@ impl Default for Settings {
             monthly_limit_gb: 0.0,
             daily_alerted: String::new(),
             monthly_alerted: String::new(),
+            scan_devices: true,
+            throttle_down_mbps: 10,
+            throttle_up_mbps: 5,
+            throttle_on: false,
+            throttle_boot: 0,
         }
     }
 }
@@ -58,6 +74,9 @@ pub struct Choices {
     pub speed_in_bits: bool,
     pub daily_limit_gb: f64,
     pub monthly_limit_gb: f64,
+    pub scan_devices: bool,
+    pub throttle_down_mbps: u32,
+    pub throttle_up_mbps: u32,
 }
 
 fn limit_in_range(limit_gb: f64) -> bool {
@@ -74,7 +93,8 @@ impl Settings {
         })
     }
 
-    /// Reads the file. A missing or unreadable file gives the defaults, and a limit out of range is off.
+    /// Reads the file. A missing or unreadable file gives the defaults, a limit out of range is off
+    /// and a speed cap out of range is the default.
     pub fn load(path: &Path) -> Settings {
         let mut settings: Settings = std::fs::read(path)
             .ok()
@@ -84,6 +104,13 @@ impl Settings {
             if !limit_in_range(*limit) {
                 *limit = 0.0;
             }
+        }
+        let defaults = Settings::default();
+        if !THROTTLE_MBPS.contains(&settings.throttle_down_mbps) {
+            settings.throttle_down_mbps = defaults.throttle_down_mbps;
+        }
+        if !THROTTLE_MBPS.contains(&settings.throttle_up_mbps) {
+            settings.throttle_up_mbps = defaults.throttle_up_mbps;
         }
         settings
     }
@@ -105,14 +132,24 @@ impl Settings {
             speed_in_bits: self.speed_in_bits,
             daily_limit_gb: self.daily_limit_gb,
             monthly_limit_gb: self.monthly_limit_gb,
+            scan_devices: self.scan_devices,
+            throttle_down_mbps: self.throttle_down_mbps,
+            throttle_up_mbps: self.throttle_up_mbps,
         }
     }
 
     /// Takes over the interface's choices after checking the limits. A changed limit can alert again
-    /// in the current period.
+    /// in the current period. The speed caps can only change while the speed limit is off.
     pub fn apply(&mut self, choices: Choices) -> Result<(), String> {
         if !limit_in_range(choices.daily_limit_gb) || !limit_in_range(choices.monthly_limit_gb) {
             return Err("Alert limits must be between 0 and 1,000,000 GB.".to_string());
+        }
+        let caps = (choices.throttle_down_mbps, choices.throttle_up_mbps);
+        if !THROTTLE_MBPS.contains(&caps.0) || !THROTTLE_MBPS.contains(&caps.1) {
+            return Err("Speed limits must be between 1 and 10000 Mbps.".to_string());
+        }
+        if self.throttle_on && caps != (self.throttle_down_mbps, self.throttle_up_mbps) {
+            return Err("Turn the speed limit off before changing its numbers.".to_string());
         }
         if choices.daily_limit_gb != self.daily_limit_gb {
             self.daily_alerted.clear();
@@ -124,22 +161,57 @@ impl Settings {
         self.speed_in_bits = choices.speed_in_bits;
         self.daily_limit_gb = choices.daily_limit_gb;
         self.monthly_limit_gb = choices.monthly_limit_gb;
+        self.scan_devices = choices.scan_devices;
+        (self.throttle_down_mbps, self.throttle_up_mbps) = caps;
         Ok(())
     }
 
-    /// The menu bar item's text for the current rates in bytes per second. `today` gives the text of
-    /// today's usage and is only asked for by the style that shows it. The item is a single line, so
-    /// the stacked style puts upload before download instead of above it.
+    /// Turns a remembered speed limit off when the Mac has restarted since: pf and dummynet rules
+    /// do not survive a reboot.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn menu_bar_title(&self, down: i64, up: i64, today: impl FnOnce() -> String) -> String {
+    pub fn forget_stale_throttle(&mut self, boot: i64) {
+        self.throttle_on = self.throttle_on && self.throttle_boot == boot;
+    }
+
+    /// The AppleScript that turns the speed limit on for `interface`, or off, as root after asking
+    /// for the administrator password.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn throttle_script(&self, on: bool, interface: &str) -> Result<String, String> {
+        let shell = if on {
+            throttle::on_script(interface, self.throttle_down_mbps, self.throttle_up_mbps)
+                .ok_or("The speed limit needs a network connection.")?
+        } else {
+            throttle::OFF_SCRIPT.to_string()
+        };
+        Ok(throttle::apple_script(&shell))
+    }
+
+    /// Remembers that the speed limit was turned on or off during the boot that started at `boot`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn set_throttle(&mut self, on: bool, boot: i64) {
+        self.throttle_on = on;
+        self.throttle_boot = boot;
+    }
+
+    /// The text beside the menu bar icon for the current rates in bytes per second, or `None` for the
+    /// style that shows the icon alone. `today` gives the text of today's usage and is only asked for
+    /// by the style that shows it. The item is a single line, so the stacked style puts upload before
+    /// download instead of above it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn menu_bar_title(
+        &self,
+        down: i64,
+        up: i64,
+        today: impl FnOnce() -> String,
+    ) -> Option<String> {
         let down = format!("↓ {}", format_rate(down, self.speed_in_bits));
         let up = format!("↑ {}", format_rate(up, self.speed_in_bits));
         match self.menu_bar_style {
-            MenuBarStyle::Stacked => format!("{up} {down}"),
-            MenuBarStyle::Inline => format!("{down} {up}"),
-            MenuBarStyle::Download => down,
-            MenuBarStyle::Today => today(),
-            MenuBarStyle::Icon => "⇅".to_string(),
+            MenuBarStyle::Stacked => Some(format!("{up} {down}")),
+            MenuBarStyle::Inline => Some(format!("{down} {up}")),
+            MenuBarStyle::Download => Some(down),
+            MenuBarStyle::Today => Some(today()),
+            MenuBarStyle::Icon => None,
         }
     }
 }
@@ -161,6 +233,9 @@ mod tests {
             speed_in_bits: false,
             daily_limit_gb: daily,
             monthly_limit_gb: monthly,
+            scan_devices: false,
+            throttle_down_mbps: 10,
+            throttle_up_mbps: 5,
         }
     }
 
@@ -177,7 +252,11 @@ mod tests {
         assert_eq!(Settings::load(&path), settings);
         assert!(!path.with_extension("json.tmp").exists());
 
-        std::fs::write(&path, r#"{"daily_limit_gb": -4, "monthly_limit_gb": 1e9}"#).expect("write");
+        std::fs::write(
+            &path,
+            r#"{"daily_limit_gb": -4, "monthly_limit_gb": 1e9, "throttle_down_mbps": 0, "throttle_up_mbps": 10001}"#,
+        )
+        .expect("write");
         assert_eq!(Settings::load(&path), Settings::default());
         std::fs::write(&path, "not json").expect("write");
         assert_eq!(Settings::load(&path), Settings::default());
@@ -209,7 +288,8 @@ mod tests {
 
     #[test]
     fn unknown_styles_are_refused() {
-        let bad = r#"{"menu_bar_style":"huge","speed_in_bits":true,"daily_limit_gb":0,"monthly_limit_gb":0}"#;
+        let bad = r#"{"menu_bar_style":"huge","speed_in_bits":true,"daily_limit_gb":0,"monthly_limit_gb":0,
+            "scan_devices":true,"throttle_down_mbps":10,"throttle_up_mbps":5}"#;
         assert!(serde_json::from_str::<Choices>(bad).is_err());
         let good = bad.replace("huge", "icon");
         assert!(serde_json::from_str::<Choices>(&good).is_ok());
@@ -220,15 +300,67 @@ mod tests {
         let mut settings = Settings::default();
         let title =
             |settings: &Settings| settings.menu_bar_title(250_000, 1_000, || "1.5 GB".to_string());
-        assert_eq!(title(&settings), "↑ 8.0 Kbps ↓ 2.0 Mbps");
+        assert_eq!(title(&settings).as_deref(), Some("↑ 8.0 Kbps ↓ 2.0 Mbps"));
         settings.menu_bar_style = MenuBarStyle::Inline;
-        assert_eq!(title(&settings), "↓ 2.0 Mbps ↑ 8.0 Kbps");
+        assert_eq!(title(&settings).as_deref(), Some("↓ 2.0 Mbps ↑ 8.0 Kbps"));
         settings.speed_in_bits = false;
         settings.menu_bar_style = MenuBarStyle::Download;
-        assert_eq!(title(&settings), "↓ 244 KB/s");
+        assert_eq!(title(&settings).as_deref(), Some("↓ 244 KB/s"));
         settings.menu_bar_style = MenuBarStyle::Today;
-        assert_eq!(title(&settings), "1.5 GB");
+        assert_eq!(title(&settings).as_deref(), Some("1.5 GB"));
         settings.menu_bar_style = MenuBarStyle::Icon;
-        assert_eq!(title(&settings), "⇅");
+        assert_eq!(title(&settings), None);
+    }
+
+    #[test]
+    fn speed_caps_are_checked_and_locked_while_the_limit_is_on() {
+        let mut settings = Settings::default();
+        let caps = |down, up| Choices {
+            throttle_down_mbps: down,
+            throttle_up_mbps: up,
+            ..Settings::default().choices()
+        };
+        for (down, up) in [(0, 5), (10, 0), (10_001, 5)] {
+            assert!(settings.apply(caps(down, up)).is_err());
+        }
+        settings.apply(caps(50, 20)).expect("valid");
+        settings.set_throttle(true, 1_700_000_000);
+        assert!(settings.apply(caps(60, 20)).is_err());
+        settings.apply(caps(50, 20)).expect("unchanged caps");
+
+        settings.forget_stale_throttle(1_700_000_000);
+        assert!(settings.throttle_on);
+        settings.forget_stale_throttle(1_700_000_999);
+        assert!(!settings.throttle_on);
+        settings.apply(caps(60, 20)).expect("off again");
+    }
+
+    #[test]
+    fn the_speed_limit_runs_the_engine_commands_as_administrator() {
+        let settings = Settings {
+            throttle_down_mbps: 25,
+            throttle_up_mbps: 8,
+            ..Settings::default()
+        };
+        let on = settings.throttle_script(true, "en0").expect("script");
+        assert!(on.starts_with("do shell script \""), "{on}");
+        assert!(on.ends_with("\" with administrator privileges"), "{on}");
+        for part in [
+            "dnctl pipe 4711 config bw 25Mbit/s",
+            "dnctl pipe 4712 config bw 8Mbit/s",
+            "dummynet-anchor \\\"bandwise\\\"",
+            "dummynet in on en0 all pipe 4711",
+            "dummynet out on en0 all pipe 4712",
+            "pfctl -q -a bandwise -f -",
+        ] {
+            assert!(on.contains(part), "{part} missing from {on}");
+        }
+        assert_eq!(
+            settings.throttle_script(false, ""),
+            Ok(throttle::apple_script(throttle::OFF_SCRIPT))
+        );
+        for interface in ["", "en0; rm -rf /", "utun 3"] {
+            assert!(settings.throttle_script(true, interface).is_err());
+        }
     }
 }

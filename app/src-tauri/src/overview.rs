@@ -3,7 +3,7 @@
 use std::fmt::Display;
 
 use bandwise_core::{
-    Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, make_insights,
+    AppUsage, Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, make_insights,
 };
 use chrono::{DateTime, Datelike, Days, NaiveDate, TimeZone};
 use serde::Serialize;
@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::charts::{self, Chart};
 
 const TOP_APPS: usize = 6;
+const COSTLY_APPS: usize = 3;
 const DAILY_CHART_DAYS: u64 = 30;
 
 /// Bytes received and sent over a period, with display text.
@@ -31,6 +32,13 @@ pub struct AppRow {
     pub total_text: String,
 }
 
+/// Shown while the connection is costly: what such connections carried today, and for which apps.
+#[derive(Debug, Serialize)]
+pub struct Costly {
+    pub detail: String,
+    pub apps: Vec<AppRow>,
+}
+
 /// Everything the Overview screen shows from stored history.
 #[derive(Debug, Serialize)]
 pub struct Overview {
@@ -42,14 +50,28 @@ pub struct Overview {
     pub daily: Chart,
     pub top_apps: Vec<AppRow>,
     pub insights: Vec<Insight>,
+    pub costly: Option<Costly>,
+}
+
+fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
+    apps.iter()
+        .take(count)
+        .map(|app| AppRow {
+            app: app.app.clone(),
+            total: app.total(),
+            total_text: format_bytes(app.total()),
+        })
+        .collect()
 }
 
 /// Reads the Overview data as of `now`; day boundaries follow its time zone. The monthly limit (in
-/// gigabytes, 0 for none) feeds the month's forecast insight.
+/// gigabytes, 0 for none) feeds the month's forecast insight. `costly_reason` says why the current
+/// connection is costly, if it is.
 pub fn load<Tz: TimeZone>(
     store: &Store,
     now: &DateTime<Tz>,
     monthly_limit_gb: f64,
+    costly_reason: Option<&str>,
 ) -> Result<Overview, String> {
     let today = now.date_naive();
     let days_ago = |days: u64| date_key(today.checked_sub_days(Days::new(days)).unwrap_or(today));
@@ -79,15 +101,24 @@ pub fn load<Tz: TimeZone>(
     let apps_today = store
         .usage_by_app(&today_key, &tomorrow, false)
         .map_err(text)?;
-    let top_apps = apps_today
-        .iter()
-        .take(TOP_APPS)
-        .map(|app| AppRow {
-            app: app.app.clone(),
-            total: app.total(),
-            total_text: format_bytes(app.total()),
+    let top_apps = app_rows(&apps_today, TOP_APPS);
+    let costly = costly_reason
+        .map(|reason| {
+            let apps = store
+                .usage_by_app(&today_key, &tomorrow, true)
+                .map_err(text)?;
+            let used = apps
+                .iter()
+                .fold(0i64, |sum, app| sum.saturating_add(app.total()));
+            Ok::<_, String>(Costly {
+                detail: format!(
+                    "{reason} · {} used on costly connections today",
+                    format_bytes(used)
+                ),
+                apps: app_rows(&apps, COSTLY_APPS),
+            })
         })
-        .collect();
+        .transpose()?;
     let history_start = month_start.min(today.checked_sub_days(Days::new(15)).unwrap_or(today));
     let insights = make_insights(&InsightInput {
         now: now.clone(),
@@ -113,6 +144,7 @@ pub fn load<Tz: TimeZone>(
         daily: charts::daily(store, today, DAILY_CHART_DAYS, None)?,
         top_apps,
         insights,
+        costly,
     })
 }
 
@@ -176,28 +208,43 @@ mod tests {
             .and_then(|zone| zone.with_ymd_and_hms(2026, 12, 4, 12, 0, 0).single())
             .expect("date");
 
-        let overview = load(&store, &now, 0.0).expect("overview");
-        let limited = load(&store, &now, 0.001).expect("overview");
+        store
+            .add_usage(
+                "2026-12-04 11",
+                &[("Mail", 512, 0), ("Zoom", 1024, 0)],
+                true,
+            )
+            .expect("costly usage");
+        let overview = load(&store, &now, 0.0, None).expect("overview");
+        assert!(overview.costly.is_none());
+        let limited = load(&store, &now, 0.001, Some("Low Data Mode")).expect("overview");
+        let costly = limited.costly.expect("costly");
+        assert_eq!(
+            costly.detail,
+            "Low Data Mode · 1.5 KB used on costly connections today"
+        );
+        assert_eq!(costly.apps[0].app, "Zoom");
+        assert_eq!(costly.apps.len(), 2);
         assert!(format!("{:?}", limited.insights).contains("limit"));
         assert!(!format!("{:?}", overview.insights).contains("limit"));
         assert_eq!(
             today_text(&store, now.date_naive()).as_deref(),
-            Ok("3.0 KB")
+            Ok("4.5 KB")
         );
         assert_eq!(overview.daily.points.len(), 30);
-        assert_eq!(overview.daily.points[29].down, 3072);
+        assert_eq!(overview.daily.points[29].down, 4608);
 
-        assert_eq!(overview.today.rx, 3072);
-        assert_eq!(overview.today.total_text, "3.0 KB");
-        assert_eq!(overview.week.rx, 7168);
-        assert_eq!(overview.week_daily_average_text, "1.0 KB");
-        assert_eq!(overview.month.rx, 7168);
+        assert_eq!(overview.today.rx, 4608);
+        assert_eq!(overview.today.total_text, "4.5 KB");
+        assert_eq!(overview.week.rx, 8704);
+        assert_eq!(overview.week_daily_average_text, "1.2 KB");
+        assert_eq!(overview.month.rx, 8704);
         let apps: Vec<&str> = overview
             .top_apps
             .iter()
             .map(|app| app.app.as_str())
             .collect();
-        assert_eq!(apps, ["Safari", "Mail"]);
+        assert_eq!(apps, ["Safari", "Mail", "Zoom"]);
         drop(store);
         remove();
     }

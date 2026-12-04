@@ -38,14 +38,18 @@ done
 # Chrome's window is never narrower than 500 px, so each screen is shown in a frame of the wanted size
 # at the window's top left and the screenshot is cut to that size.
 # The frame does not scroll: headless Chrome leaves the fixed tab bar out of a frame that can.
-for screen in overview apps apps/Dropbox activity settings; do
-  name=$(echo "$screen" | sed 's|apps/.*|app-detail|')
+# An entry is a screen's address, optionally followed by a sample-data switch such as "&costly=1".
+for entry in overview "overview&costly=1" apps apps/Dropbox activity devices "devices&blocked=1" speedtest \
+  "speedtest&tests=1" settings; do
+  screen=${entry%%&*}
+  switch=${entry#"$screen"}
+  name=$(echo "$entry" | sed 's|apps/.*|app-detail|; s|&\(.*\)=1|-\1|')
   for size in 1200,900 390,844; do
     width=${size%,*}
     cat >"$work/site/frame.html" <<HTML
 <!doctype html>
 <style>html, body { margin: 0; overflow: hidden } iframe { display: block; border: 0 }</style>
-<iframe width="$width" height="${size#*,}" scrolling="no" src="/?mock=1#$screen"></iframe>
+<iframe width="$width" height="${size#*,}" scrolling="no" src="/?mock=1$switch#$screen"></iframe>
 HTML
     for theme in light dark; do
       # Blink's preferredColorScheme: 0 is dark, 1 is light.

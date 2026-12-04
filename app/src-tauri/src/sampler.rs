@@ -194,7 +194,7 @@ mod platform {
             .map(|(app, bytes)| (app.as_str(), bytes.0, bytes.1))
             .collect();
         let saved = store
-            .add_usage(&hour_key(&Local::now()), &rows, false)
+            .add_usage(&hour_key(&Local::now()), &rows, state.costly().is_some())
             .and_then(|()| {
                 new_paths
                     .iter()

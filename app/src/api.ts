@@ -58,6 +58,7 @@ export interface Overview {
   daily: Chart;
   top_apps: { app: string; total: number; total_text: string }[];
   insights: Insight[];
+  costly: { detail: string; apps: { app: string; total_text: string }[] } | null;
 }
 
 export interface AppList {
@@ -110,11 +111,44 @@ export interface Choices {
   speed_in_bits: boolean;
   daily_limit_gb: number;
   monthly_limit_gb: number;
+  scan_devices: boolean;
+  throttle_down_mbps: number;
+  throttle_up_mbps: number;
 }
 
 export interface Settings {
   choices: Choices;
   budgets: { app: string; text: string }[];
+  throttle_on: boolean;
+  open_at_login: boolean;
+}
+
+export interface Devices {
+  subtitle: string;
+  scanned_text: string | null;
+  scanning: boolean;
+  blocked: boolean;
+  rows: {
+    mac: string;
+    name: string;
+    label: string;
+    badge: string | null;
+    online: boolean;
+    ip: string;
+    first_seen_text: string;
+    last_seen_text: string;
+  }[];
+}
+
+export interface SpeedTests {
+  running: boolean;
+  download: { value: string; caption: string };
+  upload: { value: string; caption: string };
+  latency_text: string;
+  responsiveness_text: string;
+  chart: Chart | null;
+  chart_hint: string | null;
+  results: { date_text: string; down_text: string; up_text: string; latency_text: string }[];
 }
 
 export interface Live {

@@ -143,10 +143,17 @@ impl BudgetUsage {
     }
 }
 
-/// Every app with usage in the period, in the chosen order.
-pub fn list(store: &Store, today: NaiveDate, span: Span, sort: Sort) -> Result<AppList, String> {
+/// Every app with usage in the period, in the chosen order; with `costly_only`, only what costly
+/// connections (Personal Hotspot, cellular, Low Data Mode) carried.
+pub fn list(
+    store: &Store,
+    today: NaiveDate,
+    span: Span,
+    sort: Sort,
+    costly_only: bool,
+) -> Result<AppList, String> {
     let (from, to) = span.range(today);
-    let mut apps = store.usage_by_app(&from, &to, false).map_err(text)?;
+    let mut apps = store.usage_by_app(&from, &to, costly_only).map_err(text)?;
     match sort {
         Sort::Name => apps.sort_by_key(|app| app.app.to_lowercase()),
         Sort::Download => apps.sort_by_key(|app| std::cmp::Reverse(app.rx)),
@@ -188,10 +195,15 @@ pub fn list(store: &Store, today: NaiveDate, span: Span, sort: Sort) -> Result<A
         .collect();
     Ok(AppList {
         subtitle: format!(
-            "{} {} used {} ({})",
+            "{} {} used {}{} ({})",
             rows.len(),
             if rows.len() == 1 { "app" } else { "apps" },
             format_bytes(total),
+            if costly_only {
+                " on costly connections"
+            } else {
+                ""
+            },
             span.label()
         ),
         rows,
@@ -332,7 +344,7 @@ mod tests {
     fn list_follows_the_period_and_the_sort() {
         let temp = sample();
         let today = day(2026, 12, 4);
-        let list_of = |span, sort| list(&temp.store, today, span, sort).expect("list");
+        let list_of = |span, sort| list(&temp.store, today, span, sort, false).expect("list");
 
         let today_list = list_of(Span::Today, Sort::Total);
         assert_eq!(names(&today_list), ["Safari", "mail"]);
@@ -353,6 +365,11 @@ mod tests {
             "Safari"
         );
         assert_eq!(list_of(Span::ThirtyDays, Sort::Total).rows.len(), 3);
+        let costly = list(&temp.store, today, Span::Today, Sort::Total, true).expect("list");
+        assert_eq!(
+            costly.subtitle,
+            "0 apps used 0 B on costly connections (today)"
+        );
         assert_eq!(
             list_of(Span::Week, Sort::Total).subtitle,
             "3 apps used 8.0 MB (7 days)"
@@ -407,7 +424,7 @@ mod tests {
         assert_eq!(plain.hourly.points[9].up, 1 << 20);
         assert!(plain.budget.is_none());
         assert!(
-            !list(&temp.store, today, Span::Today, Sort::Total)
+            !list(&temp.store, today, Span::Today, Sort::Total, false)
                 .expect("list")
                 .rows[0]
                 .over_budget
@@ -426,7 +443,7 @@ mod tests {
         let budget = over.budget.expect("budget");
         assert!(budget.over);
         assert_eq!(budget.fraction, 1.0);
-        let rows = list(&temp.store, today, Span::Today, Sort::Total)
+        let rows = list(&temp.store, today, Span::Today, Sort::Total, false)
             .expect("list")
             .rows;
         assert!(rows[0].over_budget);
