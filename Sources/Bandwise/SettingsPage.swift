@@ -37,6 +37,24 @@ struct SettingsPage: View {
                 Text("A notification when this Mac's usage passes a limit. 0 turns an alert off. The monthly limit also drives the forecast on the Overview.")
             }
             SwiftUI.Section {
+                let budgets = model.budgets()
+                if budgets.isEmpty {
+                    Text("No app budgets yet.").foregroundStyle(.secondary)
+                }
+                ForEach(budgets) { budget in
+                    LabeledContent {
+                        Button("Remove") { model.removeBudget(app: budget.app) }
+                    } label: {
+                        Text(budget.app)
+                        Text("\(formatBytes(budget.limitBytes)) per \(budget.period == .day ? "day" : "month")")
+                    }
+                }
+            } header: {
+                Text("App data budgets")
+            } footer: {
+                Text("Set a budget from an app's details on the Apps page. Budgets send a notification; they don't block the app.")
+            }
+            SwiftUI.Section {
                 Toggle("Limit this Mac's speed", isOn: Binding(
                     get: { model.throttleOn },
                     set: { model.setThrottle($0, downMbps: throttleDown, upMbps: throttleUp) }))

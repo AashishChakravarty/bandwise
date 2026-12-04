@@ -1,5 +1,6 @@
 /// App state: samples live speed and per-app traffic, stores history, and answers the views' queries.
 import AppKit
+import Network
 import UserNotifications
 import BandwiseCore
 
@@ -41,6 +42,13 @@ struct SpeedSample: Identifiable {
     var id: Date { date }
 }
 
+/// An app's current download and upload rate in bytes per second.
+struct AppRate {
+    let app: String
+    let down: Int64
+    let up: Int64
+}
+
 struct HeatCell: Identifiable {
     let weekday: Int
     let hour: Int
@@ -54,6 +62,13 @@ final class Live: ObservableObject {
     @Published var down: Int64 = 0
     @Published var up: Int64 = 0
     @Published var history: [SpeedSample] = []
+    /// Rates over the last per-app sample, by app; apps without traffic are absent.
+    @Published var appRates: [String: AppRate] = [:]
+
+    /// The busiest apps right now, fastest first.
+    func topApps(_ count: Int) -> [AppRate] {
+        Array(appRates.values.sorted { $0.down + $0.up > $1.down + $1.up }.prefix(count))
+    }
 }
 
 @MainActor
@@ -73,6 +88,8 @@ final class Model: ObservableObject {
     @Published var scanning = false
     @Published var lastScan: Date?
     @Published var route: DefaultRoute?
+    /// Why the current connection is costly (hotspot, cellular, Low Data Mode), or nil when it is not.
+    @Published var costly: String?
     /// macOS returns an empty ARP table until the user allows Bandwise under Local Network.
     @Published var localNetworkBlocked = false
 
@@ -90,6 +107,8 @@ final class Model: ObservableObject {
     private let nettopInput = Pipe()
     private var openWindow: (() -> Void)?
     private var openRequested = false
+    private let appInterval = 2.0
+    private let pathMonitor = NWPathMonitor()
 
     private init() {
         UserDefaults.standard.register(defaults: [
@@ -129,6 +148,12 @@ final class Model: ObservableObject {
             },
         ]
         scanIfEnabled()
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let reason: String? = path.isConstrained ? "Low Data Mode"
+                : path.isExpensive ? "Personal Hotspot or cellular" : nil
+            Task { @MainActor in self?.costly = reason }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "bandwise.path"))
     }
 
     // MARK: - Window routing
@@ -193,7 +218,7 @@ final class Model: ObservableObject {
         // `cat` returns and nettop is killed.
         nettop.executableURL = URL(fileURLWithPath: "/bin/sh")
         nettop.arguments = ["-c", "exec 3<&0; /usr/bin/nettop \"$@\" <&3 & n=$!; cat >/dev/null; kill $n",
-                            "sh", "-P", "-x", "-d", "-L", "0", "-s", "5", "-t", "wifi", "-t", "wired",
+                            "sh", "-P", "-x", "-d", "-L", "0", "-s", String(Int(appInterval)), "-t", "wifi", "-t", "wired",
                             "-J", "bytes_in,bytes_out"]
         nettop.standardOutput = replicaHandle
         nettop.standardError = FileHandle.nullDevice
@@ -235,8 +260,11 @@ final class Model: ObservableObject {
                 store.setAppPath(app: name, path: iconPath)
             }
         }
+        live.appRates = Dictionary(uniqueKeysWithValues: perApp.map { app, bytes in
+            (app, AppRate(app: app, down: Int64(Double(bytes.rx) / appInterval), up: Int64(Double(bytes.tx) / appInterval)))
+        })
         guard !perApp.isEmpty else { return }
-        store.addUsage(hour: hourKey(Date()), perApp.map { ($0.key, $0.value.rx, $0.value.tx) })
+        store.addUsage(hour: hourKey(Date()), perApp.map { ($0.key, $0.value.rx, $0.value.tx) }, costly: costly != nil)
         revision += 1
         checkAlerts()
     }
@@ -255,9 +283,29 @@ final class Model: ObservableObject {
         }
     }
 
-    func apps(_ period: Period) -> [AppUsage] {
+    func apps(_ period: Period, costlyOnly: Bool = false) -> [AppUsage] {
         let r = range(period)
-        return store?.usageByApp(from: r.from, to: r.to) ?? []
+        return store?.usageByApp(from: r.from, to: r.to, costlyOnly: costlyOnly) ?? []
+    }
+
+    // MARK: - Budgets
+
+    func budgets() -> [AppBudget] { store?.budgets() ?? [] }
+
+    func setBudget(_ budget: AppBudget) {
+        store?.setBudget(budget)
+        revision += 1
+        checkAlerts()
+    }
+
+    func removeBudget(app: String) {
+        store?.removeBudget(app: app)
+        revision += 1
+    }
+
+    /// Bytes an app used in its budget's current period (today or this month).
+    func usage(of budget: AppBudget) -> Int64 {
+        apps(budget.period == .day ? .today : .month).first { $0.app == budget.app }?.total ?? 0
     }
 
     func total(_ period: Period) -> (rx: Int64, tx: Int64) {
@@ -476,6 +524,18 @@ final class Model: ObservableObject {
             else { continue }
             defaults.set(periodKey, forKey: alertedKey)
             notify("\(label) usage on this Mac reached \(formatBytes(used.rx + used.tx)) (limit \(limit) GB).")
+        }
+
+        guard let store else { return }
+        let budgets = store.budgets()
+        guard !budgets.isEmpty else { return }
+        func totals(_ period: Period) -> [String: Int64] {
+            Dictionary(apps(period).map { ($0.app, $0.total) }, uniquingKeysWith: +)
+        }
+        for passed in budgetsPassed(budgets, today: totals(.today), month: totals(.month), day: today) {
+            store.markBudgetAlerted(app: passed.budget.app, periodKey: passed.periodKey)
+            let when = passed.budget.period == .day ? "today" : "this month"
+            notify("\(passed.budget.app) used \(formatBytes(passed.used)) \(when), over its \(formatBytes(passed.budget.limitBytes)) budget.")
         }
     }
 

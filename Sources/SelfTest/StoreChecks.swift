@@ -142,3 +142,70 @@ func storeMergesAppsRenamedByTheNamingRule() throws {
         expect(reopened.appPaths().keys.sorted() == ["claude"])
     }
 }
+
+func storeKeepsCostlyUsageSeparately() throws {
+    try withTempStorePath { path in
+        let store = try Store(path: path)
+        store.addUsage(hour: "2026-12-04 10", [("Chrome", 100, 10)])
+        store.addUsage(hour: "2026-12-04 11", [("Chrome", 50, 5), ("Dropbox", 7, 70)], costly: true)
+        expect(store.usageByApp(from: "2026-12-04") == [
+            AppUsage(app: "Chrome", rx: 150, tx: 15),
+            AppUsage(app: "Dropbox", rx: 7, tx: 70),
+        ])
+        expect(store.usageByApp(from: "2026-12-04", costlyOnly: true) == [
+            AppUsage(app: "Dropbox", rx: 7, tx: 70),
+            AppUsage(app: "Chrome", rx: 50, tx: 5),
+        ])
+    }
+}
+
+func storeSavesBudgetsAndWhenTheyAlerted() throws {
+    try withTempStorePath { path in
+        let store = try Store(path: path)
+        store.setBudget(AppBudget(app: "Dropbox", period: .day, limitBytes: 2 << 30))
+        store.setBudget(AppBudget(app: "Steam", period: .month, limitBytes: 50 << 30))
+        store.markBudgetAlerted(app: "Dropbox", periodKey: "2026-12-04")
+        store.setBudget(AppBudget(app: "Steam", period: .month, limitBytes: 40 << 30))
+        expect(store.budgets() == [
+            AppBudget(app: "Dropbox", period: .day, limitBytes: 2 << 30, alertedFor: "2026-12-04"),
+            AppBudget(app: "Steam", period: .month, limitBytes: 40 << 30),
+        ])
+        store.removeBudget(app: "Dropbox")
+        expect(store.budgets().map(\.app) == ["Steam"])
+    }
+}
+
+func storeUpgradesVersionTwoWithoutLosingRows() throws {
+    try withTempStorePath { path in
+        var db: OpaquePointer?
+        sqlite3_open(path, &db)
+        sqlite3_exec(db, """
+            CREATE TABLE app_usage(hour TEXT NOT NULL, app TEXT NOT NULL, rx INTEGER NOT NULL, tx INTEGER NOT NULL,
+                                   PRIMARY KEY(hour, app));
+            INSERT INTO app_usage VALUES('2026-12-04 09', 'Chrome', 1000, 10);
+            PRAGMA user_version = 2;
+            """, nil, nil, nil)
+        sqlite3_close(db)
+
+        let store = try Store(path: path)
+        expect(store.usageByApp(from: "2026-12-01") == [AppUsage(app: "Chrome", rx: 1000, tx: 10)])
+        store.setBudget(AppBudget(app: "Chrome", period: .day, limitBytes: 1))
+        expect(store.budgets().count == 1)
+        expect(store.usageByApp(from: "2026-12-01", costlyOnly: true).isEmpty)
+    }
+}
+
+func storeWritesWhileAnotherConnectionReads() throws {
+    try withTempStorePath { path in
+        let store = try Store(path: path)
+        store.addUsage(hour: "2026-12-04 09", [("Chrome", 1, 1)])
+        var reader: OpaquePointer?
+        sqlite3_open(path, &reader)
+        defer { sqlite3_close(reader) }
+        sqlite3_exec(reader, "BEGIN; SELECT COUNT(*) FROM app_usage;", nil, nil, nil)
+        store.addUsage(hour: "2026-12-04 10", [("Chrome", 5, 5)])
+        sqlite3_exec(reader, "COMMIT", nil, nil, nil)
+        let independent = try Store(path: path)
+        expect(independent.usageByApp(from: "2026-12-04") == [AppUsage(app: "Chrome", rx: 6, tx: 6)])
+    }
+}

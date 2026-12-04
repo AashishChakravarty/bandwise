@@ -17,6 +17,11 @@ enum Snapshot {
                       to: "\(directory)/\(section.rawValue.replacingOccurrences(of: " ", with: ""))-\(suffix).png")
             }
             write(PopoverView(model: model, live: model.live), scheme: scheme, to: "\(directory)/Popover-\(suffix).png")
+            model.costly = "Personal Hotspot or cellular"
+            write(PopoverView(model: model, live: model.live), scheme: scheme, to: "\(directory)/PopoverCostly-\(suffix).png")
+            write(MenuBarLabel(model: model, live: model.live).padding(4), scheme: scheme,
+                  to: "\(directory)/MenuBarCostly-\(suffix).png")
+            model.costly = nil
             for style in MenuBarStyle.allCases {
                 UserDefaults.standard.set(style.rawValue, forKey: "menuBarStyle")
                 write(MenuBarLabel(model: model, live: model.live).padding(4), scheme: scheme,
@@ -121,6 +126,17 @@ enum Snapshot {
                                          upBps: (17 + random.next() * 7) * 1e6,
                                          latencyMs: 55 + random.next() * 25, rpm: 50 + random.next() * 40))
         }
+        let thisHour = hourKey(now)
+        store.addUsage(hour: thisHour, [("Dropbox", 40_000_000, 180_000_000), ("Google Chrome", 90_000_000, 6_000_000)],
+                       costly: true)
+        store.setBudget(AppBudget(app: "Dropbox", period: .day, limitBytes: 300 << 20))
+        store.setBudget(AppBudget(app: "Slack", period: .month, limitBytes: 5 << 30))
+        model.live.appRates = [
+            "Google Chrome": AppRate(app: "Google Chrome", down: 2_400_000, up: 90_000),
+            "zoom.us": AppRate(app: "zoom.us", down: 310_000, up: 420_000),
+            "Dropbox": AppRate(app: "Dropbox", down: 12_000, up: 650_000),
+            "Slack": AppRate(app: "Slack", down: 4_000, up: 1_500),
+        ]
         model.reloadAppPaths()
         model.route = DefaultRoute(interface: "en0", gateway: "192.168.1.1")
         model.lastScan = now

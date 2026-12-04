@@ -15,6 +15,11 @@ Everything stays on your Mac. There is no account, no analytics and no server.
 - **Per-app usage**: every app's downloads and uploads for today, 7 days, 30 days or this month, with
   each app's own daily and hourly history. Helper processes count towards their app, so "Google
   Chrome Helper" is Google Chrome.
+- **Live per-app speed**: what each app is downloading and uploading right now, and an "Active now" list
+  in the menu and on the Overview.
+- **Per-app data budgets**: give any app a daily or monthly limit and get a notification when it passes it.
+- **Costly connections**: on a Personal Hotspot, cellular or Low Data Mode network, the menu bar shows it, the
+  menu lists what used data on costly connections today, and the Apps page can filter to them.
 - **Activity**: usage and peak speed hour by hour for any day, and a weekday × hour heatmap of when you
   use the most data.
 - **Insights**: a monthly forecast against your limit, week-on-week change, the app using the most data
@@ -28,7 +33,9 @@ Everything stays on your Mac. There is no account, no analytics and no server.
 |---|---|
 | ![Hourly usage, peak speed and weekly heatmap](docs/screenshots/activity-dark.png) | ![Per-app usage with history](docs/screenshots/apps.png) |
 
-Menu bar: ![Menu bar speed label](docs/screenshots/menubar.png)
+| On a costly connection | Menu bar |
+|---|---|
+| ![Costly connection banner, live speed and active apps](docs/screenshots/popover-costly.png) | ![Menu bar speed label](docs/screenshots/menubar.png) |
 
 ## Install
 
@@ -68,6 +75,8 @@ identified developer, so if you copy it to another Mac, open it the first time w
 - Bandwise measures **this Mac**. How much your phone or TV uses is known only to your router, and most
   home routers don't offer it to other apps.
 - History has gaps while the app isn't running. Turn on **Open at login** in Settings.
+- Budgets notify; they don't block apps. Blocking an app's connections (and per-app speed limits) needs a
+  macOS network extension, which requires a paid Apple Developer account to sign. It is on the roadmap.
 - Months are calendar months, so they may not match your provider's billing cycle.
 
 ## Development

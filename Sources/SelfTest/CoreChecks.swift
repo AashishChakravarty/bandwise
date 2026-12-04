@@ -188,3 +188,18 @@ func axisTicksLandOnRoundNumbersOfOneUnit() {
     expect(megabits.last?.value == 5_000_000)
     expect(axisTicks(maxValue: 0).map(\.label) == ["0", "1 B"])
 }
+
+func budgetsAlertOncePerPeriod() {
+    let gb: Int64 = 1 << 30
+    let budgets = [
+        AppBudget(app: "Dropbox", period: .day, limitBytes: 2 * gb),
+        AppBudget(app: "Steam", period: .month, limitBytes: 50 * gb, alertedFor: "2026-12"),
+        AppBudget(app: "Zoom", period: .day, limitBytes: 1 * gb, alertedFor: "2026-12-03"),
+        AppBudget(app: "Slack", period: .day, limitBytes: 1 * gb),
+    ]
+    let passed = budgetsPassed(budgets, today: ["Dropbox": 3 * gb, "Zoom": gb, "Slack": gb - 1],
+                               month: ["Steam": 60 * gb], day: "2026-12-04")
+    expect(passed.map(\.budget.app) == ["Dropbox", "Zoom"])
+    expect(passed.map(\.used) == [3 * gb, gb])
+    expect(passed.map(\.periodKey) == ["2026-12-04", "2026-12-04"])
+}

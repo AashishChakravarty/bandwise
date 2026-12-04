@@ -30,7 +30,13 @@ struct MenuBarLabel: View {
     }
 
     private var rendered: NSImage {
-        let renderer = ImageRenderer(content: content.foregroundStyle(.black))
+        let renderer = ImageRenderer(content: HStack(spacing: 3) {
+            if model.costly != nil {
+                Image(systemName: "personalhotspot").font(.system(size: 11, weight: .semibold))
+            }
+            content
+        }
+        .foregroundStyle(.black))
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage ?? NSImage()
         image.isTemplate = true
@@ -91,7 +97,11 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PopoverLiveSection(live: live).padding(16)
+            if let reason = model.costly {
+                costlyBanner(reason).padding(16)
+                Divider()
+            }
+            PopoverLiveSection(live: live, model: model).padding(16)
             Divider()
             usageSection.padding(16)
             Divider()
@@ -100,6 +110,35 @@ struct PopoverView: View {
             footer.padding(.horizontal, 16).padding(.vertical, 12)
         }
         .frame(width: 360)
+    }
+
+    /// Shown while on a costly connection: what has been used on such connections today, and by which apps.
+    private func costlyBanner(_ reason: String) -> some View {
+        let apps = model.apps(.today, costlyOnly: true)
+        let total = apps.reduce(0) { $0 + $1.total }
+        return VStack(alignment: .leading, spacing: 8) {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Costly connection").font(.callout.weight(.semibold))
+                    Text("\(reason) · \(formatBytes(total)) used on costly connections today")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "personalhotspot").foregroundStyle(Palette.warning)
+            }
+            ForEach(apps.prefix(3)) { app in
+                HStack(spacing: 8) {
+                    AppIcon(image: model.icon(for: app.app), size: 16)
+                    Text(app.app).lineLimit(1)
+                    Spacer()
+                    Text(formatBytes(app.total)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .font(.caption)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var usageSection: some View {
@@ -216,6 +255,7 @@ struct PopoverView: View {
 struct PopoverLiveSection: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var live: Live
+    let model: Model
     private let rate = RateText()
 
     var body: some View {
@@ -227,6 +267,7 @@ struct PopoverLiveSection: View {
             }
             LiveChart(samples: Array(live.history.suffix(60)), compact: true)
                 .frame(height: 44)
+            ActiveApps(live: live, model: model, count: 3)
         }
     }
 

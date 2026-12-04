@@ -11,7 +11,7 @@ struct OverviewPage: View {
     var body: some View {
         Page("Overview", subtitle: "Internet use on this Mac") {
             tiles
-            LiveSpeedCard(live: model.live)
+            LiveSpeedCard(live: model.live, model: model)
             HStack(alignment: .top, spacing: 16) {
                 Card("Last 30 days", subtitle: "Data used per day") {
                     SeriesLegend()
@@ -55,12 +55,16 @@ struct OverviewPage: View {
 /// The only part of the overview that redraws on every speed sample.
 struct LiveSpeedCard: View {
     @ObservedObject var live: Live
+    let model: Model
     private let rate = RateText()
 
     var body: some View {
         Card("Live speed", subtitle: "Last 5 minutes") {
             SeriesLegend(downValue: rate(live.down), upValue: rate(live.up))
-            LiveChart(samples: live.history).frame(height: 170)
+            HStack(alignment: .top, spacing: 20) {
+                LiveChart(samples: live.history).frame(height: 170)
+                ActiveApps(live: live, model: model).frame(width: 300)
+            }
         }
     }
 }

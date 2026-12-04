@@ -216,3 +216,48 @@ final class Box<Value>: ObservableObject {
         self.value = value
     }
 }
+
+/// An app's live download and upload rate; observes only the live samples so it redraws on its own.
+struct AppRateLabel: View {
+    @ObservedObject var live: Live
+    let app: String
+    private let rate = RateText()
+
+    var body: some View {
+        if let current = live.appRates[app] {
+            Text("↓ \(rate(current.down))  ↑ \(rate(current.up))")
+                .monospacedDigit()
+                .accessibilityLabel("Now: download \(rate(current.down)), upload \(rate(current.up))")
+        } else {
+            Text("Idle").foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// The apps using the network right now, with their live rates.
+struct ActiveApps: View {
+    @ObservedObject var live: Live
+    let model: Model
+    var count = 5
+    private let rate = RateText()
+
+    var body: some View {
+        let top = live.topApps(count)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Active now").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            if top.isEmpty {
+                Text("No app is using the network.").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(top, id: \.app) { current in
+                HStack(spacing: 8) {
+                    AppIcon(image: model.icon(for: current.app), size: 16)
+                    Text(current.app).lineLimit(1)
+                    Spacer()
+                    Text("↓ \(rate(current.down))  ↑ \(rate(current.up))").monospacedDigit().foregroundStyle(.secondary)
+                }
+                .font(.caption)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
