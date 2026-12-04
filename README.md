@@ -48,8 +48,19 @@ cd bandwise
 ./build.sh install      # builds Bandwise.app and copies it to /Applications
 ```
 
-`./build.sh` on its own builds `Bandwise.app` in the project folder. The app is signed only ad hoc, not by an
-identified developer, so if you copy it to another Mac, open it the first time with right-click › Open.
+`./build.sh` on its own builds `Bandwise.app` in the project folder (universal: Apple silicon and Intel).
+`./build.sh package` also zips it to `dist/Bandwise-<version>.zip` for sharing.
+
+### Opening a shared build
+
+Bandwise is signed ad hoc rather than notarized by Apple (that needs a paid developer account), so the
+first time it is opened on another Mac, macOS blocks it:
+
+1. Unzip it, move **Bandwise** to Applications and open it. macOS says it can't verify the app; click **Done**.
+2. Open **System Settings › Privacy & Security**, scroll down to "Bandwise was blocked…" and click **Open Anyway**,
+   then confirm with your password.
+
+From then on it opens normally. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Bandwise.app`.
 
 ## Permissions
 
