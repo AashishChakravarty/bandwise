@@ -2,7 +2,7 @@
 # Builds Bandwise.app (menu bar item plus dashboard window) from the Swift package.
 # Usage: ./build.sh            build ./Bandwise.app (universal: Apple silicon and Intel)
 #        ./build.sh install    build, then replace /Applications/Bandwise.app and open it
-#        ./build.sh package    build, then zip it to dist/ for sharing
+#        ./build.sh package    build, then make a zip and a disk image in dist/ for sharing
 set -eu
 cd "$(dirname "$0")"
 
@@ -55,4 +55,22 @@ if [ "${1:-}" = "package" ]; then
     rm -f "$zip"
     ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
     echo "Packaged $zip"
+
+    # Disk image: the app beside a link to Applications, with the app icon as the volume icon.
+    dmg="dist/Bandwise-$version.dmg"
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    mkdir "$stage/root"
+    ditto "$app" "$stage/root/Bandwise.app"
+    ln -s /Applications "$stage/root/Applications"
+    cp Resources/AppIcon.icns "$stage/root/.VolumeIcon.icns"
+    # The custom-icon flag must be set on the mounted volume, so build writable, flag it, then compress.
+    hdiutil create -volname Bandwise -srcfolder "$stage/root" -fs HFS+ -format UDRW -ov -quiet "$stage/rw.dmg"
+    mkdir "$stage/mnt"
+    hdiutil attach "$stage/rw.dmg" -nobrowse -mountpoint "$stage/mnt" -quiet
+    SetFile -a C "$stage/mnt"
+    hdiutil detach "$stage/mnt" -quiet
+    rm -f "$dmg"
+    hdiutil convert "$stage/rw.dmg" -format UDZO -ov -quiet -o "$dmg"
+    echo "Packaged $dmg"
 fi
