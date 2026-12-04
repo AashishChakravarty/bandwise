@@ -1,0 +1,47 @@
+#!/bin/sh
+# Builds Bandwise.app (menu bar item plus dashboard window) from the Swift package.
+# Usage: ./build.sh            build ./Bandwise.app
+#        ./build.sh install    build, then replace /Applications/Bandwise.app and open it
+set -eu
+cd "$(dirname "$0")"
+
+swift build -c release --product Bandwise
+bin="$(swift build -c release --show-bin-path)/Bandwise"
+
+app=Bandwise.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$bin" "$app/Contents/MacOS/Bandwise"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cat > "$app/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.bandwise</string>
+    <key>CFBundleName</key><string>Bandwise</string>
+    <key>CFBundleDisplayName</key><string>Bandwise</string>
+    <key>CFBundleExecutable</key><string>Bandwise</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>2.0</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>LSUIElement</key><true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Bandwise looks for devices on your home network to list them on the Devices page.</string>
+</dict>
+</plist>
+EOF
+codesign --force --sign - "$app"
+echo "Built $app"
+
+if [ "${1:-}" = "install" ]; then
+    osascript -e 'tell application id "local.bandwise" to quit' >/dev/null 2>&1 || true
+    sleep 1
+    rm -rf /Applications/Bandwise.app
+    cp -R "$app" /Applications/Bandwise.app
+    open /Applications/Bandwise.app
+    echo "Installed /Applications/Bandwise.app"
+fi
