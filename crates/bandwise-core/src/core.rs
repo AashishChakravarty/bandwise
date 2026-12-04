@@ -312,7 +312,8 @@ pub mod throttle {
     }
 }
 
-pub(crate) fn date_key(date: NaiveDate) -> String {
+/// `yyyy-MM-dd` for a calendar date; the store's day key.
+pub fn date_key(date: NaiveDate) -> String {
     format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
 }
 

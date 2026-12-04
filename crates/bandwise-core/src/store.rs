@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{params, Connection, Params, Row, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OpenFlags, Params, Row, Transaction, TransactionBehavior};
 
 use crate::budgets::{AppBudget, Period};
 use crate::core::{app_name, Device};
@@ -89,6 +89,28 @@ impl fmt::Display for OpenError {
 }
 
 impl std::error::Error for OpenError {}
+
+/// Writes a consistent copy of the database at `from` to the new file `to`. `from` is opened read-only
+/// and `to` is never overwritten.
+pub fn copy_database(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<(), OpenError> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    let cannot_copy = |reason: String| OpenError {
+        description: format!(
+            "Cannot copy {} to {}: {reason}",
+            from.display(),
+            to.display()
+        ),
+    };
+    let failed = |error: rusqlite::Error| cannot_copy(error.to_string());
+    let target = to
+        .to_str()
+        .ok_or_else(|| cannot_copy("the path is not valid UTF-8".to_string()))?;
+    let db = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(failed)?;
+    db.busy_timeout(Duration::from_secs(5)).map_err(failed)?;
+    // A plain file copy would miss rows still in the write-ahead log of a database that is in use.
+    db.execute("VACUUM INTO ?", [target]).map_err(failed)?;
+    Ok(())
+}
 
 /// The usage database.
 pub struct Store {

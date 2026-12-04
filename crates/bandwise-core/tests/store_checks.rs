@@ -380,3 +380,21 @@ fn store_rolls_back_a_failed_upgrade() -> Check {
     assert_eq!(tables, "usage");
     Ok(())
 }
+
+#[test]
+fn copy_includes_unsaved_log_rows_and_never_overwrites() -> Check {
+    let source = TempStorePath::new("copy-source");
+    let target = TempStorePath::new("copy-target");
+    let store = Store::open(source.path())?;
+    store.add_usage("2026-12-04 10", &[("Safari", 700, 30)], false)?;
+
+    copy_database(source.path(), target.path())?;
+
+    let copy = Store::open(target.path())?;
+    assert_eq!(
+        copy.usage_by_app("2026-12-04", "2026-12-05", false)?,
+        vec![app("Safari", 700, 30)]
+    );
+    assert!(copy_database(source.path(), target.path()).is_err());
+    Ok(())
+}

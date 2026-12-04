@@ -2,42 +2,71 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri App</title>
-    <script type="module" src="/src/main.ts" defer></script>
+    <meta name="color-scheme" content="light dark" />
+    <title>Bandwise</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
   </head>
 
   <body>
-    <main class="container">
-      <h1>Welcome to Tauri</h1>
+    <main>
+      <header>
+        <h1>Overview</h1>
+        <p class="secondary">Internet use on this device</p>
+      </header>
 
-      <div class="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/src/assets/vite.svg" class="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img
-            src="/src/assets/tauri.svg"
-            class="logo tauri"
-            alt="Tauri logo"
-          />
-        </a>
-        <a href="https://www.typescriptlang.org/docs" target="_blank">
-          <img
-            src="/src/assets/typescript.svg"
-            class="logo typescript"
-            alt="typescript logo"
-          />
-        </a>
+      <p id="problem" class="problem" role="alert" hidden></p>
+
+      <section class="tiles" aria-label="Summary">
+        <article class="card">
+          <h2>Today</h2>
+          <p class="value" id="today-total">–</p>
+          <p class="secondary" id="today-detail">No usage recorded yet</p>
+        </article>
+        <article class="card">
+          <h2>Last 7 days</h2>
+          <p class="value" id="week-total">–</p>
+          <p class="secondary" id="week-detail">No usage recorded yet</p>
+        </article>
+        <article class="card">
+          <h2>This month</h2>
+          <p class="value" id="month-total">–</p>
+          <p class="secondary" id="month-detail">No usage recorded yet</p>
+        </article>
+        <article class="card">
+          <h2>Live speed</h2>
+          <dl class="speeds">
+            <div>
+              <dt><span class="arrow down" aria-hidden="true">↓</span> Download</dt>
+              <dd class="value" id="live-down">–</dd>
+            </div>
+            <div>
+              <dt><span class="arrow up" aria-hidden="true">↑</span> Upload</dt>
+              <dd class="value" id="live-up">–</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+
+      <div class="columns">
+        <section class="card" aria-labelledby="active-heading">
+          <h2 id="active-heading">Active now</h2>
+          <ul id="active" class="rows"></ul>
+          <p class="secondary" id="active-empty">No app is using the network.</p>
+        </section>
+        <section class="card" aria-labelledby="insights-heading">
+          <h2 id="insights-heading">Insights</h2>
+          <ul id="insights" class="rows"></ul>
+          <p class="secondary" id="insights-empty">Insights appear once there is some history.</p>
+        </section>
       </div>
-      <p>Click on the Tauri logo to learn more about the framework</p>
 
-      <form class="row" id="greet-form">
-        <input id="greet-input" placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
-      </form>
-      <p id="greet-msg"></p>
+      <section class="card" aria-labelledby="top-heading">
+        <h2 id="top-heading">Top apps today</h2>
+        <ol id="top-apps" class="rows"></ol>
+        <p class="secondary" id="top-empty">No usage recorded yet today.</p>
+      </section>
     </main>
   </body>
 </html>

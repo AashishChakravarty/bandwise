@@ -6,7 +6,8 @@ use crate::core::{date_key, format_bytes};
 use crate::store::{AppUsage, UsageTotal};
 
 /// How an insight should be coloured.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Tone {
     Neutral,
     Good,
@@ -14,7 +15,7 @@ pub enum Tone {
 }
 
 /// One observation: an icon name, a headline and a supporting line.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Insight {
     pub symbol: &'static str,
     pub title: String,
