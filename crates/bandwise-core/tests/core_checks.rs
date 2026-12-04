@@ -1,0 +1,305 @@
+//! Checks for parsing, formatting, alert, throttle, network, speed-test and budget logic.
+
+use std::collections::HashMap;
+
+use bandwise_core::*;
+use chrono::{FixedOffset, TimeZone, Utc};
+
+fn sample(name: &str, pid: i32, rx: i64, tx: i64) -> ProcSample {
+    ProcSample {
+        name: name.to_string(),
+        pid,
+        rx,
+        tx,
+    }
+}
+
+fn device(ip: &str, mac: &str) -> Device {
+    Device {
+        name: "Unknown".to_string(),
+        ip: ip.to_string(),
+        mac: mac.to_string(),
+    }
+}
+
+fn labels(ticks: &[Tick]) -> Vec<&str> {
+    ticks.iter().map(|tick| tick.label.as_str()).collect()
+}
+
+#[test]
+fn parses_nettop_rows_and_skips_header() {
+    let out = ",bytes_in,bytes_out,\n\
+               apsd.383,7608,97021,\n\
+               Google Chrome H.3976,22897941,1131796,\n\
+               Code Helper (Pl.97948,0,0,\n\
+               com.apple.WebKi.512,10,20,";
+    assert_eq!(
+        parse_nettop(out),
+        [
+            sample("apsd", 383, 7608, 97021),
+            sample("Google Chrome H", 3976, 22_897_941, 1_131_796),
+            sample("Code Helper (Pl", 97948, 0, 0),
+            sample("com.apple.WebKi", 512, 10, 20),
+        ]
+    );
+}
+
+#[test]
+fn stream_drops_lifetime_block_and_handles_split_chunks() {
+    let mut stream = NettopStream::new();
+    let header = ",bytes_in,bytes_out,\n";
+    assert!(stream
+        .feed(format!("{header}a.1,9000,9000,\n{header}a.1,50,").as_bytes())
+        .is_empty());
+    let blocks = stream.feed(format!("5,\nidle.2,0,0,\n{header}a.1,7,0,\n{header}").as_bytes());
+    assert_eq!(blocks, [[sample("a", 1, 50, 5)], [sample("a", 1, 7, 0)]]);
+
+    let mut crlf = NettopStream::new();
+    let crlf_header = ",bytes_in,bytes_out,\r\n";
+    let crlf_blocks = crlf.feed(
+        format!("{crlf_header}a.1,1,1,\r\n{crlf_header}b.2,3,4,\r\n{crlf_header}").as_bytes(),
+    );
+    assert_eq!(crlf_blocks, [[sample("b", 2, 3, 4)]]);
+}
+
+const CHROME_HELPER: &str = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper";
+
+#[test]
+fn app_name_folds_helpers_into_outermost_bundle() {
+    assert_eq!(
+        app_name(Some(CHROME_HELPER), "Google Chrome H"),
+        "Google Chrome"
+    );
+    assert_eq!(app_name(Some("/usr/libexec/apsd"), "apsd"), "apsd");
+    assert_eq!(app_name(None, "mystery"), "mystery");
+    assert_eq!(
+        app_name(
+            Some("/Users/x/.local/share/claude/versions/2.1.336"),
+            "2.1.336"
+        ),
+        "claude"
+    );
+    assert_eq!(app_name(Some("/opt/tool/bin/1.0"), "1.0"), "tool");
+}
+
+/// One entry as the kernel's ARP dump lays it out: routing header, IPv4 address, link-layer address.
+fn arp_message(ip: [u8; 4], mac: &[u8]) -> Vec<u8> {
+    let mut address = vec![0u8; 16];
+    address[0] = 16;
+    address[1] = AF_INET;
+    address[4..8].copy_from_slice(&ip);
+    let name = b"en0";
+    let mut link = vec![0u8; 8];
+    link.extend_from_slice(name);
+    link.extend_from_slice(mac);
+    link[0] = link.len() as u8;
+    link[1] = AF_LINK;
+    link[5] = name.len() as u8;
+    link[6] = mac.len() as u8;
+    while !link.len().is_multiple_of(4) {
+        link.push(0);
+    }
+    let length = RT_MSGHDR_SIZE + address.len() + link.len();
+    let mut message = vec![0u8; RT_MSGHDR_SIZE];
+    message[0] = (length & 255) as u8;
+    message[1] = (length >> 8) as u8;
+    message.extend(address);
+    message.extend(link);
+    message
+}
+
+#[test]
+fn parses_kernel_arp_table_and_drops_broadcast_and_incomplete() {
+    let dump = [
+        arp_message([192, 168, 1, 1], &[2, 0, 0, 0, 0, 1]),
+        arp_message([192, 168, 1, 20], &[2, 0, 0, 0, 0, 0x2B]),
+        arp_message([192, 168, 1, 77], &[]),
+        arp_message([192, 168, 1, 255], &[255, 255, 255, 255, 255, 255]),
+        arp_message([224, 0, 0, 251], &[1, 0, 0x5E, 0, 0, 0xFB]),
+    ]
+    .concat();
+    assert_eq!(
+        parse_arp_table(&dump),
+        [
+            device("192.168.1.1", "02:00:00:00:00:01"),
+            device("192.168.1.20", "02:00:00:00:00:2b")
+        ]
+    );
+    assert!(parse_arp_table(&[]).is_empty());
+    assert!(parse_arp_table(&[200, 0, 1]).is_empty());
+    assert_eq!(parse_arp_table(&dump[..dump.len() - 3]).len(), 2);
+}
+
+#[test]
+fn alert_fires_once_per_period_and_only_with_a_limit() {
+    let gb: i64 = 1 << 30;
+    assert!(alert_due(5 * gb, 5.0, "", "2026-12-04"));
+    assert!(!alert_due(5 * gb, 5.0, "2026-12-04", "2026-12-04"));
+    assert!(!alert_due(4 * gb, 5.0, "", "2026-12-04"));
+    assert!(!alert_due(99 * gb, 0.0, "", "2026-12-04"));
+}
+
+#[test]
+fn throttle_script_rejects_unsafe_input() {
+    assert_eq!(throttle::on_script("en0; rm -rf /", 10, 5), None);
+    assert_eq!(throttle::on_script("en0", 0, 5), None);
+    let script = throttle::on_script("en0", 10, 5).expect("valid input");
+    assert!(script.contains("bw 10Mbit/s"));
+    assert!(script.contains("on en0"));
+}
+
+#[test]
+fn apple_script_escapes_quotes_and_backslashes() {
+    assert_eq!(
+        throttle::apple_script(r#"echo "a\n""#),
+        r#"do shell script "echo \"a\\n\"" with administrator privileges"#
+    );
+}
+
+#[test]
+fn formats_bytes() {
+    assert_eq!(format_bytes(0), "0 B");
+    assert_eq!(format_bytes(1536), "1.5 KB");
+    assert_eq!(format_bytes(250 * 1024 * 1024), "250 MB");
+    assert_eq!(format_bytes(3 * (1 << 30) + (1 << 29)), "3.5 GB");
+}
+
+#[test]
+fn keys_use_the_dates_local_time() {
+    let kolkata = FixedOffset::east_opt(5 * 3600 + 1800).expect("valid offset");
+    let date = kolkata
+        .with_ymd_and_hms(2026, 12, 4, 21, 15, 0)
+        .single()
+        .expect("valid date");
+    assert_eq!(day_key(&date), "2026-12-04");
+    assert_eq!(hour_key(&date), "2026-12-04 21");
+    assert_eq!(hour_key(&date.with_timezone(&Utc)), "2026-12-04 15");
+}
+
+#[test]
+fn formats_rates_in_bytes_and_bits() {
+    assert_eq!(format_rate(0, false), "0 B/s");
+    assert_eq!(format_rate(1536, false), "1.5 KB/s");
+    assert_eq!(format_rate(100, true), "800 bps");
+    assert_eq!(format_rate(1_500, true), "12.0 Kbps");
+    assert_eq!(format_rate(31_250_000, true), "250 Mbps");
+    assert_eq!(format_bits(27_342_444.0), "27.3 Mbps");
+    assert_eq!(format_bits(1_200_000_000.0), "1.2 Gbps");
+}
+
+#[test]
+fn bundle_path_is_the_outermost_app() {
+    assert_eq!(
+        app_bundle_path(Some(CHROME_HELPER)).as_deref(),
+        Some("/Applications/Google Chrome.app")
+    );
+    assert_eq!(app_bundle_path(Some("/usr/libexec/apsd")), None);
+    assert_eq!(app_bundle_path(None), None);
+}
+
+#[test]
+fn subnet_hosts_only_for_small_private_networks() {
+    let home = subnet_hosts("192.168.1.188", "255.255.255.0");
+    assert_eq!(home.len(), 253);
+    assert_eq!(home.first().map(String::as_str), Some("192.168.1.1"));
+    assert_eq!(home.last().map(String::as_str), Some("192.168.1.254"));
+    assert!(!home.contains(&"192.168.1.188".to_string()));
+    assert_eq!(subnet_hosts("192.168.1.10", "255.255.252.0").len(), 1021);
+    assert_eq!(subnet_hosts("172.20.3.4", "255.255.255.0").len(), 253);
+    assert!(subnet_hosts("10.0.0.5", "255.255.0.0").is_empty());
+    assert!(subnet_hosts("8.8.8.8", "255.255.255.0").is_empty());
+    assert!(subnet_hosts("garbage", "255.255.255.0").is_empty());
+}
+
+#[test]
+fn parses_network_quality_json() {
+    let date = 1_796_000_000.0;
+    let json = r#"{"dl_throughput": 27342444, "ul_throughput": 22085920, "base_rtt": 67.6, "responsiveness": 55.05, "interface_name": "en0"}"#;
+    assert_eq!(
+        parse_speed_test(json.as_bytes(), date),
+        Some(SpeedTest {
+            date,
+            down_bps: 27_342_444.0,
+            up_bps: 22_085_920.0,
+            latency_ms: 67.6,
+            rpm: 55.05
+        })
+    );
+    assert_eq!(parse_speed_test(br#"{"ul_throughput": 1}"#, date), None);
+    assert_eq!(parse_speed_test(b"not json", date), None);
+}
+
+#[test]
+fn axis_ticks_land_on_round_numbers_of_one_unit() {
+    let gb = (1u64 << 30) as f64;
+    let mb = (1u64 << 20) as f64;
+    let gigabytes = axis_ticks(1.9 * gb, false, false, 4);
+    assert_eq!(
+        labels(&gigabytes),
+        ["0", "0.5 GB", "1 GB", "1.5 GB", "2 GB"]
+    );
+    assert_eq!(gigabytes.last().map(|tick| tick.value), Some(2.0 * gb));
+    assert_eq!(
+        labels(&axis_ticks(95.4 * mb, false, false, 4)),
+        ["0", "25 MB", "50 MB", "75 MB", "100 MB"]
+    );
+    assert_eq!(
+        labels(&axis_ticks(286.0 * mb, false, false, 4)),
+        ["0", "100 MB", "200 MB", "300 MB"]
+    );
+    assert_eq!(
+        labels(&axis_ticks(3.0 * mb, false, true, 4)),
+        ["0", "1 MB/s", "2 MB/s", "3 MB/s"]
+    );
+    let megabits = axis_ticks(4_000_000.0, true, false, 4);
+    assert_eq!(
+        labels(&megabits),
+        ["0", "10 Mbps", "20 Mbps", "30 Mbps", "40 Mbps"]
+    );
+    assert_eq!(megabits.last().map(|tick| tick.value), Some(5_000_000.0));
+    assert_eq!(labels(&axis_ticks(0.0, false, false, 4)), ["0", "1 B"]);
+}
+
+#[test]
+fn budgets_alert_once_per_period() {
+    let gb: i64 = 1 << 30;
+    let alerted = |budget: AppBudget, key: &str| AppBudget {
+        alerted_for: key.to_string(),
+        ..budget
+    };
+    let budgets = [
+        AppBudget::new("Dropbox", Period::Day, 2 * gb),
+        alerted(AppBudget::new("Steam", Period::Month, 50 * gb), "2026-12"),
+        alerted(AppBudget::new("Zoom", Period::Day, gb), "2026-12-03"),
+        AppBudget::new("Slack", Period::Day, gb),
+    ];
+    let usage = |rows: &[(&str, i64)]| {
+        rows.iter()
+            .map(|(app, bytes)| (app.to_string(), *bytes))
+            .collect::<HashMap<_, _>>()
+    };
+    let passed = budgets_passed(
+        &budgets,
+        &usage(&[("Dropbox", 3 * gb), ("Zoom", gb), ("Slack", gb - 1)]),
+        &usage(&[("Steam", 60 * gb)]),
+        "2026-12-04",
+    );
+    assert_eq!(
+        passed
+            .iter()
+            .map(|p| p.budget.app.as_str())
+            .collect::<Vec<_>>(),
+        ["Dropbox", "Zoom"]
+    );
+    assert_eq!(
+        passed.iter().map(|p| p.used).collect::<Vec<_>>(),
+        [3 * gb, gb]
+    );
+    assert_eq!(
+        passed
+            .iter()
+            .map(|p| p.period_key.as_str())
+            .collect::<Vec<_>>(),
+        ["2026-12-04", "2026-12-04"]
+    );
+}

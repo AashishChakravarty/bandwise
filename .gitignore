@@ -2,3 +2,4 @@
 Bandwise.app/
 dist/
 .DS_Store
+target/
