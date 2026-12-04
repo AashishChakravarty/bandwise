@@ -277,7 +277,7 @@ fn busiest_hour_insight<Tz: TimeZone>(input: &InsightInput<Tz>) -> Option<Insigh
 }
 
 /// An hour as US English writes it, with the narrow no-break space of Unicode's locale data: `9 PM`.
-fn clock_hour(hour: usize) -> String {
+pub fn clock_hour(hour: usize) -> String {
     let hour = hour % 24;
     format!(
         "{}\u{202F}{}",

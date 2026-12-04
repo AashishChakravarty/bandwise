@@ -219,7 +219,7 @@ pub fn format_bits(bits_per_second: f64) -> String {
 }
 
 /// One labelled position on a chart axis.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Tick {
     pub value: f64,
     pub label: String,

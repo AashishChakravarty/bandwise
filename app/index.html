@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>Bandwise</title>
     <link rel="stylesheet" href="/src/styles.css" />
@@ -10,62 +10,280 @@
   </head>
 
   <body>
-    <main>
-      <header>
-        <h1>Overview</h1>
-        <p class="secondary">Internet use on this device</p>
-      </header>
+    <nav id="nav" aria-label="Sections">
+      <a href="#overview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-6" /></svg>
+        Overview
+      </a>
+      <a href="#apps">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+        Apps
+      </a>
+      <a href="#activity">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10" /></svg>
+        Activity
+      </a>
+      <a href="#settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" /></svg>
+        Settings
+      </a>
+    </nav>
 
+    <main>
       <p id="problem" class="problem" role="alert" hidden></p>
 
-      <section class="tiles" aria-label="Summary">
-        <article class="card">
-          <h2>Today</h2>
-          <p class="value" id="today-total">–</p>
-          <p class="secondary" id="today-detail">No usage recorded yet</p>
-        </article>
-        <article class="card">
-          <h2>Last 7 days</h2>
-          <p class="value" id="week-total">–</p>
-          <p class="secondary" id="week-detail">No usage recorded yet</p>
-        </article>
-        <article class="card">
-          <h2>This month</h2>
-          <p class="value" id="month-total">–</p>
-          <p class="secondary" id="month-detail">No usage recorded yet</p>
-        </article>
-        <article class="card">
-          <h2>Live speed</h2>
-          <dl class="speeds">
-            <div>
-              <dt><span class="arrow down" aria-hidden="true">↓</span> Download</dt>
-              <dd class="value" id="live-down">–</dd>
-            </div>
-            <div>
-              <dt><span class="arrow up" aria-hidden="true">↑</span> Upload</dt>
-              <dd class="value" id="live-up">–</dd>
-            </div>
-          </dl>
-        </article>
+      <section id="page-overview" class="page" aria-labelledby="overview-title" hidden>
+        <header>
+          <h1 id="overview-title">Overview</h1>
+          <p class="secondary">Internet use on this device</p>
+        </header>
+
+        <div class="tiles">
+          <article class="card">
+            <h2>Today</h2>
+            <p class="value" id="today-total">–</p>
+            <p class="secondary" id="today-detail">No usage recorded yet</p>
+          </article>
+          <article class="card">
+            <h2>Last 7 days</h2>
+            <p class="value" id="week-total">–</p>
+            <p class="secondary" id="week-detail">No usage recorded yet</p>
+          </article>
+          <article class="card">
+            <h2>This month</h2>
+            <p class="value" id="month-total">–</p>
+            <p class="secondary" id="month-detail">No usage recorded yet</p>
+          </article>
+        </div>
+
+        <div class="columns wide-first">
+          <section class="card" aria-labelledby="live-heading">
+            <h2 id="live-heading">Live speed</h2>
+            <p class="secondary">Last 5 minutes</p>
+            <p class="legend">
+              <span><i class="swatch down"></i>Download <b id="live-down">–</b></span>
+              <span><i class="swatch up"></i>Upload <b id="live-up">–</b></span>
+            </p>
+            <div class="chart" id="live-chart"></div>
+          </section>
+          <section class="card" aria-labelledby="active-heading">
+            <h2 id="active-heading">Active now</h2>
+            <ul id="active" class="rows"></ul>
+            <p class="secondary" id="active-empty">No app is using the network.</p>
+          </section>
+        </div>
+
+        <div class="columns wide-first">
+          <section class="card" aria-labelledby="daily-heading">
+            <h2 id="daily-heading">Last 30 days</h2>
+            <p class="secondary">Data used per day</p>
+            <p class="legend">
+              <span><i class="swatch down"></i>Download</span>
+              <span><i class="swatch up"></i>Upload</span>
+            </p>
+            <div class="chart" id="daily-chart"></div>
+          </section>
+          <section class="card" aria-labelledby="insights-heading">
+            <h2 id="insights-heading">Insights</h2>
+            <ul id="insights" class="rows"></ul>
+            <p class="secondary" id="insights-empty">Insights appear once there is some history.</p>
+          </section>
+        </div>
+
+        <section class="card" aria-labelledby="top-heading">
+          <h2 id="top-heading">Top apps today</h2>
+          <ol id="top-apps" class="rows"></ol>
+          <p class="secondary" id="top-empty">No usage recorded yet today.</p>
+        </section>
       </section>
 
-      <div class="columns">
-        <section class="card" aria-labelledby="active-heading">
-          <h2 id="active-heading">Active now</h2>
-          <ul id="active" class="rows"></ul>
-          <p class="secondary" id="active-empty">No app is using the network.</p>
-        </section>
-        <section class="card" aria-labelledby="insights-heading">
-          <h2 id="insights-heading">Insights</h2>
-          <ul id="insights" class="rows"></ul>
-          <p class="secondary" id="insights-empty">Insights appear once there is some history.</p>
-        </section>
-      </div>
+      <section id="page-apps" class="page" aria-labelledby="apps-title" hidden>
+        <header class="with-controls list-part">
+          <div>
+            <h1 id="apps-title">Apps</h1>
+            <p class="secondary" id="apps-subtitle">&nbsp;</p>
+          </div>
+          <div class="segmented" id="apps-period" role="group" aria-label="Period">
+            <button type="button" value="today">Today</button>
+            <button type="button" value="week">7 Days</button>
+            <button type="button" value="thirty_days">30 Days</button>
+            <button type="button" value="month">This Month</button>
+          </div>
+        </header>
 
-      <section class="card" aria-labelledby="top-heading">
-        <h2 id="top-heading">Top apps today</h2>
-        <ol id="top-apps" class="rows"></ol>
-        <p class="secondary" id="top-empty">No usage recorded yet today.</p>
+        <div class="apps-layout">
+          <section class="card list-part" aria-labelledby="apps-title">
+            <div class="app-row app-head" id="apps-sort" role="group" aria-label="Sort by">
+              <button type="button" value="name">App</button>
+              <button type="button" value="download" class="number wide-only">Download</button>
+              <button type="button" value="upload" class="number wide-only">Upload</button>
+              <button type="button" value="total" class="number">Total</button>
+              <span>Share</span>
+            </div>
+            <div id="apps-list" role="list"></div>
+            <p class="secondary empty" id="apps-empty">No usage recorded for this period.</p>
+          </section>
+
+          <div class="detail-part" id="app-detail" hidden>
+            <a href="#apps" class="back"><span aria-hidden="true">‹</span> All apps</a>
+            <section class="card" aria-labelledby="detail-name">
+              <h2 class="title" id="detail-name"></h2>
+              <p class="secondary" id="detail-total"></p>
+              <p class="legend">
+                <span><i class="swatch down"></i>Download <b id="detail-down"></b></span>
+                <span><i class="swatch up"></i>Upload <b id="detail-up"></b></span>
+              </p>
+            </section>
+
+            <section class="card" aria-labelledby="budget-heading">
+              <h2 id="budget-heading">Data budget</h2>
+              <p class="secondary" id="budget-about"></p>
+              <div id="budget-progress" hidden>
+                <p class="progress-line">
+                  <span id="budget-used"></span>
+                  <strong class="over" id="budget-over" hidden><span aria-hidden="true">⚠</span> Over</strong>
+                </p>
+                <span class="bar" aria-hidden="true"><span id="budget-bar"></span></span>
+              </div>
+              <form id="budget-form" novalidate>
+                <fieldset class="segmented">
+                  <legend class="visually-hidden">Budget period</legend>
+                  <label><input type="radio" name="budget-period" value="day" checked /><span>Per day</span></label>
+                  <label><input type="radio" name="budget-period" value="month" /><span>Per month</span></label>
+                </fieldset>
+                <label class="unit-field">
+                  <span class="visually-hidden">Limit in gigabytes</span>
+                  <input id="budget-limit" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" aria-describedby="budget-hint" />
+                  GB
+                </label>
+                <div class="buttons">
+                  <button type="submit" id="budget-save">Set Budget</button>
+                  <button type="button" id="budget-remove" class="destructive" hidden>Remove</button>
+                  <span class="secondary" id="budget-hint" hidden>Enter 0.01 to 1,000,000 GB</span>
+                </div>
+              </form>
+            </section>
+
+            <section class="card" aria-labelledby="app-daily-heading">
+              <h2 id="app-daily-heading">Last 30 days</h2>
+              <div class="chart small" id="app-daily-chart"></div>
+            </section>
+            <section class="card" aria-labelledby="app-hourly-heading">
+              <h2 id="app-hourly-heading">Today by hour</h2>
+              <div class="chart small" id="app-hourly-chart"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-activity" class="page" aria-labelledby="activity-title" hidden>
+        <header class="with-controls">
+          <div>
+            <h1 id="activity-title">Activity</h1>
+            <p class="secondary">When this device uses the internet</p>
+          </div>
+          <div class="stepper">
+            <button type="button" id="day-previous" aria-label="Previous day">‹</button>
+            <span id="day-title" aria-live="polite">Today</span>
+            <button type="button" id="day-next" aria-label="Next day" disabled>›</button>
+            <button type="button" id="day-today" disabled>Today</button>
+          </div>
+        </header>
+
+        <section class="card" aria-labelledby="hourly-heading">
+          <h2 id="hourly-heading">Usage by hour</h2>
+          <p class="secondary" id="hourly-subtitle">&nbsp;</p>
+          <p class="legend">
+            <span><i class="swatch down"></i>Download</span>
+            <span><i class="swatch up"></i>Upload</span>
+          </p>
+          <div class="chart" id="hourly-chart"></div>
+        </section>
+
+        <section class="card" aria-labelledby="peaks-heading">
+          <h2 id="peaks-heading">Peak speed by hour</h2>
+          <p class="secondary">Fastest 2-second burst in each hour</p>
+          <p class="legend">
+            <span><i class="swatch down round"></i>Download <b id="peak-down"></b></span>
+            <span><i class="swatch up"></i>Upload <b id="peak-up"></b></span>
+          </p>
+          <div class="chart" id="peaks-chart"></div>
+          <p class="secondary empty" id="peaks-empty" hidden>No speed samples for this day.</p>
+        </section>
+
+        <section class="card" aria-labelledby="heatmap-heading">
+          <h2 id="heatmap-heading">Weekly pattern</h2>
+          <p class="secondary">Data used by day and hour over the last 4 weeks</p>
+          <div class="chart" id="heatmap"></div>
+          <p class="heat-legend secondary">
+            <span class="hint">Point at, tap or use the arrow keys on a cell for its total</span>
+            <span class="scale" aria-hidden="true">
+              Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><i class="h5"></i> More
+            </span>
+          </p>
+        </section>
+      </section>
+
+      <section id="page-settings" class="page narrow" aria-labelledby="settings-title" hidden>
+        <header>
+          <h1 id="settings-title">Settings</h1>
+        </header>
+
+        <form id="settings-form" novalidate>
+          <section class="card" aria-labelledby="menu-heading">
+            <h2 id="menu-heading">Menu bar</h2>
+            <label class="field">
+              <span>Show</span>
+              <select id="menu-style">
+                <option value="stacked">Upload over download</option>
+                <option value="inline">Download and upload</option>
+                <option value="download">Download only</option>
+                <option value="today">Today's usage</option>
+                <option value="icon">Icon only</option>
+              </select>
+            </label>
+            <p class="secondary">The menu bar item is a single line here, so "Upload over download" shows upload first.</p>
+            <label class="field">
+              <span>Speed unit</span>
+              <select id="speed-unit">
+                <option value="bits">Megabits per second (Mbps)</option>
+                <option value="bytes">Megabytes per second (MB/s)</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="card" aria-labelledby="alerts-heading">
+            <h2 id="alerts-heading">Usage alerts</h2>
+            <label class="field">
+              <span>Daily limit</span>
+              <span class="unit-field">
+                <input id="daily-limit" type="number" inputmode="decimal" min="0" max="1000000" step="0.1" aria-describedby="limits-hint limits-about" />
+                GB
+              </span>
+            </label>
+            <label class="field">
+              <span>Monthly limit</span>
+              <span class="unit-field">
+                <input id="monthly-limit" type="number" inputmode="decimal" min="0" max="1000000" step="0.1" aria-describedby="limits-hint limits-about" />
+                GB
+              </span>
+            </label>
+            <p class="problem-text" id="limits-hint" hidden>Enter 0 to 1,000,000 GB</p>
+            <p class="secondary" id="limits-about">
+              A notification when this device's usage passes a limit. 0 turns an alert off. The monthly limit also
+              drives the forecast on the Overview.
+            </p>
+          </section>
+        </form>
+
+        <section class="card" aria-labelledby="budgets-heading">
+          <h2 id="budgets-heading">App data budgets</h2>
+          <ul id="budgets" class="rows"></ul>
+          <p class="secondary" id="budgets-empty">No app budgets yet.</p>
+          <p class="secondary">
+            Set a budget from an app's details on the Apps page. Budgets send a notification; they don't block the app.
+          </p>
+        </section>
       </section>
     </main>
   </body>

@@ -1,0 +1,172 @@
+/**
+ * The interface's link to the Rust side: commands and the `live` event, with the shapes they carry.
+ * Outside the app, development builds can run on sample data instead (`?mock=1`).
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+import { report } from "./dom";
+
+export interface Tick {
+  value: number;
+  label: string;
+}
+
+export interface Point {
+  slot: number;
+  label: string;
+  down: number;
+  up: number;
+  down_text: string;
+  up_text: string;
+  total_text: string | null;
+}
+
+export interface Chart {
+  slots: number;
+  points: Point[];
+  x_marks: { slot: number; label: string }[];
+  y_ticks: Tick[];
+  summary: string;
+}
+
+export interface Heatmap {
+  rows: { day: string; cells: { level: number; label: string; value_text: string }[] }[];
+  hours: string[];
+  summary: string;
+}
+
+export interface Total {
+  rx: number;
+  tx: number;
+  total_text: string;
+  rx_text: string;
+  tx_text: string;
+}
+
+export interface Insight {
+  title: string;
+  detail: string;
+  tone: "neutral" | "good" | "warning";
+}
+
+export interface Overview {
+  today: Total;
+  week: Total;
+  week_daily_average_text: string;
+  month: Total;
+  daily: Chart;
+  top_apps: { app: string; total: number; total_text: string }[];
+  insights: Insight[];
+}
+
+export interface AppList {
+  subtitle: string;
+  rows: {
+    app: string;
+    rx_text: string;
+    tx_text: string;
+    total_text: string;
+    share: number;
+    share_text: string;
+    over_budget: boolean;
+  }[];
+}
+
+export interface Budget {
+  period: "day" | "month";
+  limit_gb: number;
+  progress_text: string;
+  fraction: number;
+  over: boolean;
+}
+
+export interface Detail {
+  app: string;
+  total_text: string;
+  rx_text: string;
+  tx_text: string;
+  daily: Chart;
+  hourly: Chart;
+  budget: Budget | null;
+}
+
+export interface Activity {
+  day: string;
+  title: string;
+  is_today: boolean;
+  previous: string;
+  next: string | null;
+  usage_subtitle: string;
+  hourly: Chart;
+  peak_down_text: string | null;
+  peak_up_text: string | null;
+  peaks: Chart;
+  heatmap: Heatmap;
+}
+
+export interface Choices {
+  menu_bar_style: string;
+  speed_in_bits: boolean;
+  daily_limit_gb: number;
+  monthly_limit_gb: number;
+}
+
+export interface Settings {
+  choices: Choices;
+  budgets: { app: string; text: string }[];
+}
+
+export interface Live {
+  down_text: string;
+  up_text: string;
+  apps: { app: string; down_text: string; up_text: string }[];
+  revision: number;
+  problem: string | null;
+}
+
+/** Where the interface gets its data. */
+export interface Backend {
+  call<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+  onLive(handler: (live: Live) => void): Promise<void>;
+}
+
+const app: Backend = {
+  call: invoke,
+  onLive: async (handler) => {
+    await listen<Live>("live", (event) => handler(event.payload));
+  },
+};
+
+let backend = app;
+
+/** Picks the backend. Sample data is only reachable outside the app, in a non-production build, with `?mock=1`. */
+export async function connect(): Promise<void> {
+  if (
+    import.meta.env.MODE !== "production" &&
+    !("__TAURI_INTERNALS__" in window) &&
+    new URLSearchParams(location.search).get("mock") === "1"
+  ) {
+    backend = (await import("./mock")).mock;
+  }
+}
+
+/** Runs a command on the Rust side. */
+export function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  return backend.call<T>(command, args);
+}
+
+/** Subscribes to live readings. */
+export function onLive(handler: (live: Live) => void): Promise<void> {
+  return backend.onLive(handler);
+}
+
+/** Runs a command that changes something and shows its error, if any, in the alert banner. */
+export async function act(command: string, args: Record<string, unknown>): Promise<void> {
+  try {
+    await call(command, args);
+    report("action", null);
+  } catch (error) {
+    report("action", String(error));
+  }
+}

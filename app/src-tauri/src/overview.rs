@@ -1,14 +1,17 @@
-//! The Overview screen's data: period totals, today's top apps and the insights.
+//! The Overview screen's data: period totals, the last 30 days, today's top apps and the insights.
 
 use std::fmt::Display;
 
 use bandwise_core::{
     Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, make_insights,
 };
-use chrono::{DateTime, Datelike, Days, TimeZone};
+use chrono::{DateTime, Datelike, Days, NaiveDate, TimeZone};
 use serde::Serialize;
 
+use crate::charts::{self, Chart};
+
 const TOP_APPS: usize = 6;
+const DAILY_CHART_DAYS: u64 = 30;
 
 /// Bytes received and sent over a period, with display text.
 #[derive(Debug, Serialize)]
@@ -35,12 +38,19 @@ pub struct Overview {
     pub week: Total,
     pub week_daily_average_text: String,
     pub month: Total,
+    /// Bytes per day over the last 30 days.
+    pub daily: Chart,
     pub top_apps: Vec<AppRow>,
     pub insights: Vec<Insight>,
 }
 
-/// Reads the Overview data as of `now`; day boundaries follow its time zone.
-pub fn load<Tz: TimeZone>(store: &Store, now: &DateTime<Tz>) -> Result<Overview, String> {
+/// Reads the Overview data as of `now`; day boundaries follow its time zone. The monthly limit (in
+/// gigabytes, 0 for none) feeds the month's forecast insight.
+pub fn load<Tz: TimeZone>(
+    store: &Store,
+    now: &DateTime<Tz>,
+    monthly_limit_gb: f64,
+) -> Result<Overview, String> {
     let today = now.date_naive();
     let days_ago = |days: u64| date_key(today.checked_sub_days(Days::new(days)).unwrap_or(today));
     let tomorrow = date_key(today.checked_add_days(Days::new(1)).unwrap_or(today));
@@ -91,8 +101,7 @@ pub fn load<Tz: TimeZone>(store: &Store, now: &DateTime<Tz>) -> Result<Overview,
         apps_week: store
             .usage_by_app(&days_ago(6), &tomorrow, false)
             .map_err(text)?,
-        // shortcut: no monthly limit until the Settings slice stores one.
-        monthly_limit_gb: 0.0,
+        monthly_limit_gb,
         new_devices: new_device_count(store, now.timestamp() as f64)?,
     });
 
@@ -101,9 +110,22 @@ pub fn load<Tz: TimeZone>(store: &Store, now: &DateTime<Tz>) -> Result<Overview,
         week_daily_average_text: format_bytes(week.rx.saturating_add(week.tx) / 7),
         week,
         month: total(&date_key(month_start))?,
+        daily: charts::daily(store, today, DAILY_CHART_DAYS, None)?,
         top_apps,
         insights,
     })
+}
+
+/// Today's total usage as text, for the menu bar.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn today_text(store: &Store, today: NaiveDate) -> Result<String, String> {
+    let rows = store
+        .totals(Grain::Day, &date_key(today), NO_END, None)
+        .map_err(text)?;
+    Ok(format_bytes(
+        rows.iter()
+            .fold(0i64, |sum, row| sum.saturating_add(row.total())),
+    ))
 }
 
 /// Devices first seen in the last day, once there is more than a day of device history.
@@ -154,7 +176,16 @@ mod tests {
             .and_then(|zone| zone.with_ymd_and_hms(2026, 12, 4, 12, 0, 0).single())
             .expect("date");
 
-        let overview = load(&store, &now).expect("overview");
+        let overview = load(&store, &now, 0.0).expect("overview");
+        let limited = load(&store, &now, 0.001).expect("overview");
+        assert!(format!("{:?}", limited.insights).contains("limit"));
+        assert!(!format!("{:?}", overview.insights).contains("limit"));
+        assert_eq!(
+            today_text(&store, now.date_naive()).as_deref(),
+            Ok("3.0 KB")
+        );
+        assert_eq!(overview.daily.points.len(), 30);
+        assert_eq!(overview.daily.points[29].down, 3072);
 
         assert_eq!(overview.today.rx, 3072);
         assert_eq!(overview.today.total_text, "3.0 KB");

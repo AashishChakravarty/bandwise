@@ -1,0 +1,279 @@
+/**
+ * Fixed sample data for checking the interface in a plain browser (`?mock=1`). Development only:
+ * `api.ts` loads this module only outside production builds, so it is not part of the app. Its numbers
+ * and their formatting are stand-ins for what the Rust side sends.
+ */
+import type { Activity, AppList, Backend, Chart, Detail, Heatmap, Live, Overview, Point, Settings, Tick } from "./api";
+
+const MB = 1 << 20;
+const GB = 1 << 30;
+const TODAY = Date.UTC(2026, 11, 4);
+const DAY_MS = 86_400_000;
+const NOW_HOUR = 14;
+
+/** A repeatable number from 0 to 1 for each seed. */
+function noise(seed: number): number {
+  const wave = Math.sin(seed * 12.9898) * 43758.5453;
+  return wave - Math.floor(wave);
+}
+
+function scaled(value: number, units: string[], base: number): string {
+  let unit = 0;
+  while (value >= base && unit < units.length - 1) {
+    value /= base;
+    unit += 1;
+  }
+  return `${unit === 0 || value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`;
+}
+
+const bytes = (value: number) => scaled(value, ["B", "KB", "MB", "GB"], 1024);
+const rate = (value: number) => scaled(value * 8, ["bps", "Kbps", "Mbps", "Gbps"], 1000);
+
+function ticks(highest: number, units: string[], base: number, perUnit: number): Tick[] {
+  let unit = 0;
+  let value = Math.max(highest * perUnit, 1);
+  while (value >= base && unit < units.length - 1) {
+    value /= base;
+    unit += 1;
+  }
+  const step = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250].find((size) => size * 4 >= value) ?? 500;
+  return [0, 1, 2, 3, 4].map((count) => ({
+    value: (count * step * base ** unit) / perUnit,
+    label: count === 0 ? "0" : `${count * step} ${units[unit]}`,
+  }));
+}
+
+function usagePoint(slot: number, label: string, down: number, up: number): Point {
+  return { slot, label, down, up, down_text: bytes(down), up_text: bytes(up), total_text: bytes(down + up) };
+}
+
+function usageChart(points: Point[], x_marks: Chart["x_marks"], span: string): Chart {
+  const highest = Math.max(...points.map((point) => point.down + point.up));
+  const total = points.reduce((sum, point) => sum + point.down + point.up, 0);
+  return {
+    slots: points.length,
+    points,
+    x_marks,
+    y_ticks: ticks(highest, ["B", "KB", "MB", "GB"], 1024, 1),
+    summary: `${bytes(total)} ${span}.`,
+  };
+}
+
+function dayText(daysAgo: number, options: Intl.DateTimeFormatOptions): string {
+  return new Date(TODAY - daysAgo * DAY_MS).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+}
+
+function hourText(hour: number): string {
+  return `${hour % 12 || 12} ${hour % 24 < 12 ? "AM" : "PM"}`;
+}
+
+function daily(scale: number): Chart {
+  const points = Array.from({ length: 30 }, (_, slot) => {
+    const share = slot === 29 ? 0.4 : 0.6 + noise(slot + scale) * 0.8;
+    return usagePoint(
+      slot,
+      dayText(29 - slot, { weekday: "short", day: "numeric", month: "short" }),
+      Math.round(3.2 * GB * scale * share),
+      Math.round(0.9 * GB * scale * share * (0.5 + noise(slot * 7))),
+    );
+  });
+  const marks = [0, 5, 10, 15, 20, 25].map((slot) => ({
+    slot,
+    label: dayText(29 - slot, { day: "numeric", month: "short" }),
+  }));
+  return usageChart(points, marks, "in the last 30 days");
+}
+
+const hourMarks = [0, 3, 6, 9, 12, 15, 18, 21].map((slot) => ({ slot, label: hourText(slot) }));
+
+function hourly(scale: number, lastHour: number): Chart {
+  const points = Array.from({ length: 24 }, (_, hour) => {
+    const busy = hour > lastHour ? 0 : (hour < 6 ? 0.08 : 0.5) + noise(hour + scale * 3) * 0.6;
+    return usagePoint(
+      hour,
+      `${hourText(hour)} – ${hourText(hour + 1)}`,
+      Math.round(260 * MB * scale * busy),
+      Math.round(60 * MB * scale * busy * noise(hour * 5)),
+    );
+  });
+  return usageChart(points, hourMarks, "on Friday, 4 December");
+}
+
+function ratePoint(slot: number, label: string, down: number, up: number): Point {
+  return { slot, label, down, up, down_text: rate(down), up_text: rate(up), total_text: null };
+}
+
+function rateChart(slots: number, points: Point[], x_marks: Chart["x_marks"], summary: string): Chart {
+  const highest = Math.max(1, ...points.map((point) => Math.max(point.down, point.up)));
+  return { slots, points, x_marks, y_ticks: ticks(highest, ["bps", "Kbps", "Mbps", "Gbps"], 1000, 8), summary };
+}
+
+function liveChart(): Chart {
+  const points = Array.from({ length: 150 }, (_, slot) => {
+    const second = slot * 2;
+    const clock = `2:${String(51 + Math.floor(second / 60)).padStart(2, "0")}:${String(second % 60).padStart(2, "0")} PM`;
+    const swell = 0.35 + 0.65 * Math.abs(Math.sin(slot / 21));
+    return ratePoint(
+      slot,
+      clock,
+      Math.round(3_400_000 * swell * (0.7 + noise(slot) * 0.6)),
+      Math.round(180_000 * (0.5 + noise(slot + 400))),
+    );
+  });
+  const marks = [1, 2, 3, 4].map((minute) => ({ slot: minute * 30, label: `2:${51 + minute} PM` }));
+  return rateChart(150, points, marks, "Now download 8.3 Mbps, upload 1.6 Mbps.");
+}
+
+function peaks(): Chart {
+  const points = Array.from({ length: NOW_HOUR }, (_, hour) =>
+    ratePoint(
+      hour,
+      hourText(hour),
+      Math.round(1_600_000 * (hour < 6 ? 0.1 : 0.3 + noise(hour + 60))),
+      Math.round(550_000 * (hour < 6 ? 0.1 : 0.2 + noise(hour + 90))),
+    ),
+  );
+  return rateChart(24, points, hourMarks, "Peak download 12.7 Mbps, peak upload 4.4 Mbps.");
+}
+
+function heatmap(): Heatmap {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return {
+    hours: Array.from({ length: 24 }, (_, hour) => hourText(hour)),
+    rows: days.map((day, row) => ({
+      day,
+      cells: Array.from({ length: 24 }, (_, hour) => {
+        const quiet = row === 2 && hour < 5;
+        const used = quiet ? 0 : (hour < 7 ? 0.1 : hour > 18 ? 0.75 : 0.4) * (0.4 + noise(row * 24 + hour)) * GB;
+        return {
+          level: used === 0 ? 0 : Math.min(5, Math.floor((used / (1.05 * GB)) * 5) + 1),
+          label: `${day} ${hourText(hour)}`,
+          value_text: bytes(used),
+        };
+      }),
+    })),
+    summary: "Busiest hour of the week is Sun 9 PM: 1.0 GB.",
+  };
+}
+
+const APPS: [name: string, down: number, up: number, live: [number, number] | null][] = [
+  ["Google Chrome", 8.9 * GB, 459 * MB, [2_400_000, 90_000]],
+  ["Dropbox", 1.5 * GB, 4.7 * GB, [12_000, 650_000]],
+  ["zoom.us", 3.3 * GB, 1.5 * GB, [312_500, 425_000]],
+  ["Safari", 4.2 * GB, 173 * MB, null],
+  ["Music", 2.8 * GB, 29 * MB, null],
+  ["Slack", 1.9 * GB, 395 * MB, [4_000, 1_500]],
+  ["com.apple.WebKit.Networking", 1.3 * GB, 13.5 * MB, null],
+  ["Mail", 778 * MB, 234 * MB, null],
+];
+
+function appList(): AppList {
+  const total = APPS.reduce((sum, [, down, up]) => sum + down + up, 0);
+  return {
+    subtitle: `${APPS.length} apps used ${bytes(total)} (7 days)`,
+    rows: APPS.map(([app, down, up]) => ({
+      app,
+      rx_text: bytes(down),
+      tx_text: bytes(up),
+      total_text: bytes(down + up),
+      share: (down + up) / total,
+      share_text: `${Math.round(((down + up) / total) * 100)}%`,
+      over_budget: app === "Dropbox",
+    })),
+  };
+}
+
+function detail(name: unknown): Detail {
+  const [app, down, up] = APPS.find(([candidate]) => candidate === name) ?? APPS[0];
+  const scale = (down + up) / (30 * GB);
+  return {
+    app,
+    total_text: `${bytes(down + up)} (7 days)`,
+    rx_text: bytes(down),
+    tx_text: bytes(up),
+    daily: daily(scale),
+    hourly: hourly(scale, NOW_HOUR - 1),
+    budget:
+      app === "Dropbox"
+        ? { period: "day", limit_gb: 0.5, progress_text: "553 MB of 512 MB today", fraction: 1, over: true }
+        : app === "Google Chrome"
+          ? { period: "month", limit_gb: 40, progress_text: "14.2 GB of 40.0 GB this month", fraction: 0.355, over: false }
+          : null,
+  };
+}
+
+function activity(): Activity {
+  return {
+    day: "2026-12-04",
+    title: "Today",
+    is_today: true,
+    previous: "2026-12-03",
+    next: null,
+    usage_subtitle: "1.7 GB on Friday, 4 December",
+    hourly: hourly(1, NOW_HOUR - 1),
+    peak_down_text: "12.7 Mbps",
+    peak_up_text: "4.4 Mbps",
+    peaks: peaks(),
+    heatmap: heatmap(),
+  };
+}
+
+const overview: Overview = {
+  today: { rx: 1.6 * GB, tx: 592 * MB, total_text: "2.1 GB", rx_text: "1.6 GB", tx_text: "592 MB" },
+  week: { rx: 26 * GB, tx: 6.3 * GB, total_text: "32.3 GB", rx_text: "26.0 GB", tx_text: "6.3 GB" },
+  week_daily_average_text: "4.6 GB",
+  month: { rx: 13 * GB, tx: 3.4 * GB, total_text: "16.4 GB", rx_text: "13.0 GB", tx_text: "3.4 GB" },
+  daily: daily(1),
+  top_apps: [
+    ["Google Chrome", 721],
+    ["Dropbox", 553],
+    ["zoom.us", 246],
+    ["Safari", 229],
+    ["Music", 159],
+    ["Slack", 134],
+  ].map(([app, megabytes]) => ({ app: String(app), total: Number(megabytes) * MB, total_text: `${megabytes} MB` })),
+  insights: [
+    { title: "On pace for about 140 GB this month", detail: "16.4 GB used so far, of your 200 GB limit", tone: "good" },
+    { title: "Usage steady week on week", detail: "34.5 GB in the last 7 days, 31.8 GB the week before", tone: "neutral" },
+    { title: "Dropbox uploaded 4.7 GB this week", detail: "More than it downloaded; backup and sync apps often do this.", tone: "warning" },
+    { title: "Busiest time: 9 PM – 10 PM", detail: "10% of the last 7 days' data", tone: "neutral" },
+  ],
+};
+
+const settings: Settings = {
+  choices: { menu_bar_style: "stacked", speed_in_bits: true, daily_limit_gb: 0, monthly_limit_gb: 200 },
+  budgets: [
+    { app: "Dropbox", text: "512 MB per day" },
+    { app: "Google Chrome", text: "40.0 GB per month" },
+  ],
+};
+
+const live: Live = {
+  down_text: "8.3 Mbps",
+  up_text: "1.6 Mbps",
+  apps: APPS.flatMap(([app, , , now]) => (now ? [{ app, down_text: rate(now[0]), up_text: rate(now[1]) }] : [])),
+  revision: 1,
+  problem: null,
+};
+
+const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
+  overview: () => overview,
+  live_chart: liveChart,
+  apps: appList,
+  app_detail: (args) => detail(args.app),
+  activity,
+  settings: () => settings,
+  set_budget: () => null,
+  remove_budget: () => null,
+  set_settings: () => null,
+};
+
+/** A backend that answers every command with the sample data and sends one live reading. */
+export const mock: Backend = {
+  call: async <T>(command: string, args: Record<string, unknown> = {}) => {
+    const answer = ANSWERS[command];
+    if (!answer) throw new Error(`Unknown command ${command}`);
+    return answer(args) as T;
+  },
+  onLive: async (handler) => handler(live),
+};

@@ -4,7 +4,10 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
+  // The snapshot build keeps the sample data in the main script, so a screen is complete as soon as
+  // it has loaded and a screenshot taken then is never half drawn.
+  build: mode === "snapshot" ? { rolldownOptions: { output: { codeSplitting: false } } } : {},
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
