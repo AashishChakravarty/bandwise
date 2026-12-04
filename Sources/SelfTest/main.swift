@@ -6,7 +6,7 @@ var tests: [(String, () throws -> Void)] = [
     ("parsesNettopRowsAndSkipsHeader", parsesNettopRowsAndSkipsHeader),
     ("streamDropsLifetimeBlockAndHandlesSplitChunks", streamDropsLifetimeBlockAndHandlesSplitChunks),
     ("appNameFoldsHelpersIntoOutermostBundle", appNameFoldsHelpersIntoOutermostBundle),
-    ("parsesArpAndDropsBroadcastAndIncomplete", parsesArpAndDropsBroadcastAndIncomplete),
+    ("parsesKernelArpTableAndDropsBroadcastAndIncomplete", parsesKernelArpTableAndDropsBroadcastAndIncomplete),
     ("alertFiresOncePerPeriodAndOnlyWithALimit", alertFiresOncePerPeriodAndOnlyWithALimit),
     ("throttleScriptRejectsUnsafeInput", throttleScriptRejectsUnsafeInput),
     ("appleScriptEscapesQuotesAndBackslashes", appleScriptEscapesQuotesAndBackslashes),

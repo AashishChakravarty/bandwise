@@ -12,6 +12,12 @@ struct DevicesPage: View {
     @StateObject private var state = DevicesPageState()
 
     var body: some View {
+        content.onAppear {
+            if model.localNetworkBlocked { model.scanDevices() }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         let devices = model.devices()
         let online = devices.filter(isOnline)
         Page("Devices", subtitle: "\(online.count) online now, \(devices.count) seen on this network") {

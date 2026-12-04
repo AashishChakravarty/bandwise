@@ -43,18 +43,40 @@ func appNameFoldsHelpersIntoOutermostBundle() {
     expect(appName(path: "/opt/tool/bin/1.0", fallback: "1.0") == "tool")
 }
 
-func parsesArpAndDropsBroadcastAndIncomplete() {
-    let out = """
-    router.lan (192.168.1.1) at 02:00:00:00:00:01 on en0 ifscope [ethernet]
-    ? (192.168.1.20) at 02:00:00:00:00:02 on en0 ifscope [ethernet]
-    ? (192.168.1.77) at (incomplete) on en0 ifscope [ethernet]
-    ? (192.168.1.255) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]
-    mdns.mcast.net (224.0.0.251) at 1:0:5e:0:0:fb on en0 ifscope permanent [ethernet]
-    """
-    expect(parseArp(out) == [
-        Device(name: "router.lan", ip: "192.168.1.1", mac: "02:00:00:00:00:01"),
-        Device(name: "Unknown", ip: "192.168.1.20", mac: "02:00:00:00:00:02"),
+/// One entry as the kernel's ARP dump lays it out: routing header, IPv4 address, link-layer address.
+private func arpMessage(ip: [UInt8], mac: [UInt8]) -> [UInt8] {
+    let header = MemoryLayout<rt_msghdr>.size
+    var address = [UInt8](repeating: 0, count: 16)
+    address[0] = 16
+    address[1] = UInt8(AF_INET)
+    address.replaceSubrange(4..<8, with: ip)
+    let name = Array("en0".utf8)
+    var link = [UInt8](repeating: 0, count: 8) + name + mac
+    link[0] = UInt8(link.count)
+    link[1] = UInt8(AF_LINK)
+    link[5] = UInt8(name.count)
+    link[6] = UInt8(mac.count)
+    while link.count % 4 != 0 { link.append(0) }
+    let length = header + address.count + link.count
+    var message = [UInt8](repeating: 0, count: header)
+    message[0] = UInt8(length & 255)
+    message[1] = UInt8(length >> 8)
+    return message + address + link
+}
+
+func parsesKernelArpTableAndDropsBroadcastAndIncomplete() {
+    let dump = arpMessage(ip: [192, 168, 1, 1], mac: [2, 0, 0, 0, 0, 1])
+        + arpMessage(ip: [192, 168, 1, 20], mac: [2, 0, 0, 0, 0, 0x2B])
+        + arpMessage(ip: [192, 168, 1, 77], mac: [])
+        + arpMessage(ip: [192, 168, 1, 255], mac: [255, 255, 255, 255, 255, 255])
+        + arpMessage(ip: [224, 0, 0, 251], mac: [1, 0, 0x5E, 0, 0, 0xFB])
+    expect(parseArpTable(dump) == [
+        Device(name: "Unknown", ip: "192.168.1.1", mac: "02:00:00:00:00:01"),
+        Device(name: "Unknown", ip: "192.168.1.20", mac: "02:00:00:00:00:2b"),
     ])
+    expect(parseArpTable([]).isEmpty)
+    expect(parseArpTable([200, 0, 1]).isEmpty)
+    expect(parseArpTable(Array(dump.prefix(dump.count - 3))).count == 2)
 }
 
 func alertFiresOncePerPeriodAndOnlyWithALimit() {

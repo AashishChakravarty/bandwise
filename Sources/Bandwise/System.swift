@@ -97,6 +97,19 @@ private func dotted(_ address: UnsafeMutablePointer<sockaddr>) -> String {
     }
 }
 
+/// Reads the ARP table inside this process. macOS grants Local Network access to the app but not to
+/// child processes such as `arp`, which see an empty table even when the user has allowed it.
+func arpTable() -> [Device] {
+    var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, RTF_LLINFO]
+    var needed = 0
+    guard sysctl(&mib, 6, nil, &needed, nil, 0) == 0, needed > 0 else { return [] }
+    // Headroom for entries the sweep adds between sizing and reading.
+    var buffer = [UInt8](repeating: 0, count: needed + needed / 2)
+    var size = buffer.count
+    guard sysctl(&mib, 6, &buffer, &size, nil, 0) == 0 else { return [] }
+    return parseArpTable(Array(buffer.prefix(size)))
+}
+
 /// The name the local network's DNS (usually the router) gives an address, if any.
 func hostName(ip: String) -> String? {
     var address = sockaddr_in()

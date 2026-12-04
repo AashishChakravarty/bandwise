@@ -82,17 +82,31 @@ public struct Device: Equatable, Identifiable {
     }
 }
 
-/// Parses `arp -a`, keeping real hosts only (no broadcast, multicast or unresolved entries).
-public func parseArp(_ out: String) -> [Device] {
-    out.split(separator: "\n").compactMap { line in
-        let f = line.split(separator: " ")
-        guard f.count >= 4, f[2] == "at" else { return nil }
-        let ip = f[1].trimmingCharacters(in: CharacterSet(charactersIn: "()"))
-        let mac = String(f[3])
-        let firstOctet = Int(ip.split(separator: ".").first ?? "") ?? 0
-        guard mac.contains(":"), mac != "ff:ff:ff:ff:ff:ff", firstOctet < 224 else { return nil }
-        return Device(name: f[0] == "?" ? "Unknown" : String(f[0]), ip: ip, mac: mac)
+/// Parses the kernel's ARP table (`sysctl` with `NET_RT_FLAGS` and `RTF_LLINFO`): one routing message per
+/// entry, each a header followed by the IPv4 address and the link-layer address. Keeps real hosts only
+/// (no unresolved, broadcast or multicast entries) and stops at the first malformed message.
+public func parseArpTable(_ dump: [UInt8]) -> [Device] {
+    let header = MemoryLayout<rt_msghdr>.size
+    var devices: [Device] = []
+    var offset = 0
+    while offset + 2 <= dump.count {
+        let length = Int(dump[offset]) | Int(dump[offset + 1]) << 8
+        guard length > 0, offset + length <= dump.count else { break }
+        let start = offset
+        offset += length
+        let address = start + header
+        guard address + 8 <= offset, dump[address + 1] == UInt8(AF_INET) else { continue }
+        // Each address is padded to a 4-byte boundary, as the kernel's ROUNDUP does.
+        let link = address + (max(Int(dump[address]), 1) + 3) / 4 * 4
+        guard link + 8 <= offset, dump[link + 1] == UInt8(AF_LINK) else { continue }
+        let macStart = link + 8 + Int(dump[link + 5])
+        guard dump[link + 6] == 6, macStart + 6 <= offset else { continue }
+        let mac = dump[macStart ..< macStart + 6].map { String(format: "%02x", $0) }.joined(separator: ":")
+        guard mac != "ff:ff:ff:ff:ff:ff", dump[address + 4] < 224 else { continue }
+        let ip = dump[address + 4 ..< address + 8].map(String.init).joined(separator: ".")
+        devices.append(Device(name: "Unknown", ip: ip, mac: mac))
     }
+    return devices
 }
 
 /// True when usage has reached the limit and no alert was sent yet for this period (a day or month key).

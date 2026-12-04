@@ -392,7 +392,7 @@ final class Model: ObservableObject {
                 sweep(subnetHosts(ip: address.ip, mask: address.mask))
                 try? await Task.sleep(for: .seconds(2))
             }
-            let found = parseArp(shell("/usr/sbin/arp", ["-an"]).output).map {
+            let found = arpTable().map {
                 Device(name: hostName(ip: $0.ip) ?? $0.name, ip: $0.ip, mac: $0.mac)
             }
             await MainActor.run {
