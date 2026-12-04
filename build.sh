@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-version=2.1
+version=1.0
 arch="--arch arm64 --arch x86_64"
 swift build -c release $arch --product Bandwise
 bin="$(swift build -c release $arch --show-bin-path)/Bandwise"
