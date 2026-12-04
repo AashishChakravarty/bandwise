@@ -53,7 +53,7 @@ export function choiceGroup(groupId: string, initial: string, choose: (value: st
 const problems: Record<string, string | null> = {};
 
 /** Shows or clears one source's problem in the alert banner. */
-export function report(source: "history" | "sampling" | "action", problem: string | null): void {
+export function report(source: "device" | "history" | "sampling" | "action", problem: string | null): void {
   problems[source] = problem;
   const text = Object.values(problems).filter(Boolean).join(" ");
   const banner = byId("problem");

@@ -32,6 +32,15 @@ impl AppUsage {
     }
 }
 
+/// Bytes one app received and sent in one `yyyy-MM-dd HH` hour.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HourUsage {
+    pub hour: String,
+    pub app: String,
+    pub rx: i64,
+    pub tx: i64,
+}
+
 /// Bytes (or, for peaks, bytes per second) for one day or hour key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsageTotal {
@@ -265,6 +274,43 @@ impl Store {
             }
             Ok(())
         })
+    }
+
+    /// Replaces everything recorded for hours in `[from, to)` with `rows`, and the costly-connection
+    /// totals for those hours with `costly_rows`. Rows for the same hour and app add up; rows outside
+    /// the range are ignored. For a source that reports totals rather than increments (a system's
+    /// own usage records): reading the same hours again must not count them twice.
+    pub fn replace_usage(
+        &self,
+        from: &str,
+        to: &str,
+        rows: &[HourUsage],
+        costly_rows: &[HourUsage],
+    ) -> rusqlite::Result<()> {
+        self.transaction(|| {
+            for (table, rows) in [("app_usage", rows), ("costly_usage", costly_rows)] {
+                self.db.execute(
+                    &format!("DELETE FROM {table} WHERE hour >= ? AND hour < ?"),
+                    params![from, to],
+                )?;
+                let mut insert = self.db.prepare(&format!(
+                    "INSERT INTO {table}(hour, app, rx, tx) VALUES(?, ?, ?, ?)
+                     ON CONFLICT(hour, app) DO UPDATE SET rx = rx + excluded.rx, tx = tx + excluded.tx"
+                ))?;
+                for row in rows {
+                    if row.hour.as_str() >= from && row.hour.as_str() < to {
+                        insert.execute(params![row.hour, row.app, row.rx, row.tx])?;
+                    }
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// The latest hour with any recorded usage.
+    pub fn latest_usage_hour(&self) -> rusqlite::Result<Option<String>> {
+        self.db
+            .query_row("SELECT MAX(hour) FROM app_usage", [], |row| row.get(0))
     }
 
     /// Per-app totals for keys in `[from, to)`, heaviest first. Keys may be days or hours.

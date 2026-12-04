@@ -101,7 +101,11 @@ function renderDetail(detail: Detail | null): void {
   });
 
   const budget = detail.budget;
-  setText("budget-about", `A notification when ${detail.app} passes it`);
+  // A phone has no alerts yet; there an app over its budget is only marked.
+  const about = document.body.classList.contains("phone")
+    ? `${detail.app} is marked as over once it passes it`
+    : `A notification when ${detail.app} passes it`;
+  setText("budget-about", about);
   byId("budget-progress").hidden = budget === null;
   if (budget) {
     setText("budget-used", budget.progress_text);

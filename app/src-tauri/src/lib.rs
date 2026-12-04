@@ -225,7 +225,21 @@ struct SettingsView {
     budgets: Vec<BudgetLine>,
 }
 
+/// What the interface needs to know about the device it runs on.
+#[derive(Serialize)]
+struct Device {
+    phone: bool,
+}
+
 type State<'a> = tauri::State<'a, Arc<AppState>>;
+
+/// Describes the device. The interface asks at start and whenever it returns to the foreground.
+#[tauri::command(async)]
+fn device() -> Device {
+    Device {
+        phone: cfg!(mobile),
+    }
+}
 
 /// The Overview screen's history data.
 #[tauri::command(async)]
@@ -366,10 +380,12 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
 /// Builds and runs the app until it quits.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
+    let builder = tauri::Builder::default();
+    let builder = builder.plugin(tauri_plugin_notification::init());
+    let builder = builder
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(tauri::generate_handler![
+            device,
             overview,
             live_chart,
             apps,

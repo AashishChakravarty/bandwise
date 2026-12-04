@@ -69,7 +69,7 @@
           <section class="card" aria-labelledby="active-heading">
             <h2 id="active-heading">Active now</h2>
             <ul id="active" class="rows"></ul>
-            <p class="secondary" id="active-empty">No app is using the network.</p>
+            <p class="secondary desktop-only" id="active-empty">No app is using the network.</p>
           </section>
         </div>
 
@@ -202,7 +202,7 @@
 
         <section class="card" aria-labelledby="peaks-heading">
           <h2 id="peaks-heading">Peak speed by hour</h2>
-          <p class="secondary">Fastest 2-second burst in each hour</p>
+          <p class="secondary">Fastest 2-second burst in each hour<span class="phone-only"> while Bandwise was open</span></p>
           <p class="legend">
             <span><i class="swatch down round"></i>Download <b id="peak-down"></b></span>
             <span><i class="swatch up"></i>Upload <b id="peak-up"></b></span>
@@ -231,8 +231,8 @@
 
         <form id="settings-form" novalidate>
           <section class="card" aria-labelledby="menu-heading">
-            <h2 id="menu-heading">Menu bar</h2>
-            <label class="field">
+            <h2 id="menu-heading"><span class="desktop-only">Menu bar</span><span class="phone-only">Speed</span></h2>
+            <label class="field desktop-only">
               <span>Show</span>
               <select id="menu-style">
                 <option value="stacked">Upload over download</option>
@@ -242,7 +242,7 @@
                 <option value="icon">Icon only</option>
               </select>
             </label>
-            <p class="secondary">The menu bar item is a single line here, so "Upload over download" shows upload first.</p>
+            <p class="secondary desktop-only">The menu bar item is a single line here, so "Upload over download" shows upload first.</p>
             <label class="field">
               <span>Speed unit</span>
               <select id="speed-unit">
@@ -253,8 +253,8 @@
           </section>
 
           <section class="card" aria-labelledby="alerts-heading">
-            <h2 id="alerts-heading">Usage alerts</h2>
-            <label class="field">
+            <h2 id="alerts-heading"><span class="desktop-only">Usage alerts</span><span class="phone-only">Monthly limit</span></h2>
+            <label class="field desktop-only">
               <span>Daily limit</span>
               <span class="unit-field">
                 <input id="daily-limit" type="number" inputmode="decimal" min="0" max="1000000" step="0.1" aria-describedby="limits-hint limits-about" />
@@ -270,8 +270,13 @@
             </label>
             <p class="problem-text" id="limits-hint" hidden>Enter 0 to 1,000,000 GB</p>
             <p class="secondary" id="limits-about">
-              A notification when this device's usage passes a limit. 0 turns an alert off. The monthly limit also
-              drives the forecast on the Overview.
+              <span class="desktop-only">
+                A notification when this device's usage passes a limit. 0 turns an alert off. The monthly limit also
+                drives the forecast on the Overview.
+              </span>
+              <span class="phone-only">
+                Drives the forecast on the Overview; 0 turns it off.
+              </span>
             </p>
           </section>
         </form>
@@ -281,7 +286,9 @@
           <ul id="budgets" class="rows"></ul>
           <p class="secondary" id="budgets-empty">No app budgets yet.</p>
           <p class="secondary">
-            Set a budget from an app's details on the Apps page. Budgets send a notification; they don't block the app.
+            Set a budget from an app's details on the Apps page.
+            <span class="desktop-only">Budgets send a notification; they don't block the app.</span>
+            <span class="phone-only">An app over its budget is marked on the Apps page; budgets don't block the app.</span>
           </p>
         </section>
       </section>

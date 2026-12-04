@@ -5,6 +5,7 @@ pub mod budgets;
 pub mod core;
 pub mod insights;
 pub mod network;
+pub mod records;
 pub mod speed_test;
 pub mod store;
 
@@ -12,5 +13,6 @@ pub use self::budgets::*;
 pub use self::core::*;
 pub use self::insights::*;
 pub use self::network::*;
+pub use self::records::*;
 pub use self::speed_test::*;
 pub use self::store::*;

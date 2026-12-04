@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use bandwise_core::*;
-use chrono::{FixedOffset, TimeZone, Utc};
+use chrono::{FixedOffset, TimeZone, Timelike, Utc};
 
 fn sample(name: &str, pid: i32, rx: i64, tx: i64) -> ProcSample {
     ProcSample {
@@ -302,4 +302,106 @@ fn budgets_alert_once_per_period() {
             .collect::<Vec<_>>(),
         ["2026-12-04", "2026-12-04"]
     );
+}
+
+fn record(app: &str, start: i64, end: i64, rx: i64, tx: i64) -> UsageRecord {
+    UsageRecord {
+        app: app.to_string(),
+        start,
+        end,
+        rx,
+        tx,
+    }
+}
+
+fn hour_row(hour: &str, app: &str, rx: i64, tx: i64) -> HourUsage {
+    HourUsage {
+        hour: hour.to_string(),
+        app: app.to_string(),
+        rx,
+        tx,
+    }
+}
+
+#[test]
+fn spreads_records_over_local_hours_without_losing_bytes() {
+    let kolkata = FixedOffset::east_opt(5 * 3600 + 1800).expect("valid offset");
+    let at = |hour, minute| {
+        kolkata
+            .with_ymd_and_hms(2026, 12, 4, hour, minute, 0)
+            .single()
+            .expect("valid time")
+    };
+    // A closed two-hour bucket from 15:30 to 17:30 covers half of 15:00, all of 16:00 and half of 17:00.
+    let closed = record(
+        " Chrome ",
+        at(15, 30).timestamp(),
+        at(17, 30).timestamp(),
+        1001,
+        4,
+    );
+    // A bucket still open at 18:10 is spread over its first 40 minutes only.
+    let open = record(
+        "Maps",
+        at(17, 30).timestamp(),
+        at(19, 30).timestamp(),
+        400,
+        0,
+    );
+    let (rows, refused) = hourly_usage(&[closed.clone(), open, closed], &at(18, 10));
+    assert_eq!(refused, 0);
+    assert_eq!(
+        rows,
+        [
+            hour_row("2026-12-04 15", "Chrome", 500, 2),
+            hour_row("2026-12-04 16", "Chrome", 1000, 4),
+            hour_row("2026-12-04 17", "Chrome", 502, 2),
+            hour_row("2026-12-04 17", "Maps", 300, 0),
+            hour_row("2026-12-04 18", "Maps", 100, 0),
+        ]
+    );
+}
+
+#[test]
+fn refuses_records_that_cannot_be_right() {
+    let now = Utc
+        .with_ymd_and_hms(2026, 12, 4, 12, 0, 0)
+        .single()
+        .expect("valid time");
+    let start = now.timestamp() - 3600;
+    let bad = [
+        record("  ", start, start + 60, 1, 1),
+        record(&"x".repeat(256), start, start + 60, 1, 1),
+        record("Negative", start, start + 60, -1, 1),
+        record("Absurd", start, start + 60, 1, MAX_RECORD_BYTES + 1),
+        record("Backwards", start, start - 60, 1, 1),
+        record("Empty", start, start, 1, 1),
+        record("Long", start - 90_000, start, 1, 1),
+        record("Future", now.timestamp() + 60, now.timestamp() + 120, 1, 1),
+        record("Epoch", 0, 60, 1, 1),
+        record("Overflow", i64::MIN, i64::MAX, 1, 1),
+    ];
+    let (rows, refused) = hourly_usage(&bad, &now);
+    assert_eq!((rows.len(), refused), (0, bad.len()));
+
+    let (rows, refused) = hourly_usage(&[record("Idle", start, start + 60, 0, 0)], &now);
+    assert_eq!((rows.len(), refused), (0, 0));
+}
+
+#[test]
+fn sync_starts_a_few_hours_before_the_latest_stored_hour() {
+    let kolkata = FixedOffset::east_opt(5 * 3600 + 1800).expect("valid offset");
+    let now = kolkata
+        .with_ymd_and_hms(2026, 12, 4, 18, 10, 25)
+        .single()
+        .expect("valid time");
+    let start = |latest| hour_key(&sync_start(latest, &now));
+    assert_eq!(start(Some("2026-12-04 17")), "2026-12-04 11");
+    assert_eq!(start(Some("2026-12-04 02")), "2026-12-03 20");
+    assert_eq!(start(Some("2026-01-01 00")), "2026-11-04 18");
+    assert_eq!(start(Some("2027-01-01 00")), "2026-12-04 18");
+    assert_eq!(start(Some("nonsense")), "2026-11-04 18");
+    assert_eq!(start(None), "2026-11-04 18");
+    let exact = sync_start(None, &now);
+    assert_eq!((exact.minute(), exact.second()), (0, 0));
 }

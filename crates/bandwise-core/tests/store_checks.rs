@@ -398,3 +398,42 @@ fn copy_includes_unsaved_log_rows_and_never_overwrites() -> Check {
     assert!(copy_database(source.path(), target.path()).is_err());
     Ok(())
 }
+
+fn hour(hour: &str, app: &str, rx: i64, tx: i64) -> HourUsage {
+    HourUsage {
+        hour: hour.to_string(),
+        app: app.to_string(),
+        rx,
+        tx,
+    }
+}
+
+#[test]
+fn store_replaces_hours_instead_of_adding_to_them() -> Check {
+    let temp = TempStorePath::new("replace");
+    let store = Store::open(temp.path())?;
+    assert_eq!(store.latest_usage_hour()?, None);
+    store.add_usage("2026-12-04 08", &[("Chrome", 1, 1)], true)?;
+    store.add_usage("2026-12-04 10", &[("Chrome", 5, 5), ("Gone", 9, 9)], true)?;
+
+    let rows = [
+        hour("2026-12-04 10", "Chrome", 100, 10),
+        hour("2026-12-04 10", "Chrome", 20, 2),
+        hour("2026-12-04 11", "Maps", 7, 70),
+        hour("2026-12-04 08", "Outside", 50, 50),
+    ];
+    let costly = [hour("2026-12-04 11", "Maps", 3, 30)];
+    for _ in 0..2 {
+        store.replace_usage("2026-12-04 10", NO_END, &rows, &costly)?;
+        assert_eq!(
+            store.usage_by_app("2026-12-04", NO_END, false)?,
+            [app("Chrome", 121, 13), app("Maps", 7, 70)]
+        );
+        assert_eq!(
+            store.usage_by_app("2026-12-04", NO_END, true)?,
+            [app("Maps", 3, 30), app("Chrome", 1, 1)]
+        );
+    }
+    assert_eq!(store.latest_usage_hour()?.as_deref(), Some("2026-12-04 11"));
+    Ok(())
+}

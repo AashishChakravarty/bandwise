@@ -125,6 +125,10 @@ export interface Live {
   problem: string | null;
 }
 
+export interface Device {
+  phone: boolean;
+}
+
 /** Where the interface gets its data. */
 export interface Backend {
   call<T>(command: string, args?: Record<string, unknown>): Promise<T>;

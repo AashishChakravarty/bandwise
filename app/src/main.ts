@@ -1,8 +1,8 @@
 /**
- * Starts the interface: picks the screen named in the address (`#overview`, `#apps`, `#apps/<app>`,
+ * Starts the interface: asks about the device, picks the screen named in the address (`#overview`, `#apps`, `#apps/<app>`,
  * `#activity`, `#settings`), reloads it when stored history changes and passes live readings on.
  */
-import { connect, onLive, type Live } from "./api";
+import { call, connect, onLive, type Device, type Live } from "./api";
 import * as activity from "./activity";
 import * as apps from "./apps";
 import { byId, report } from "./dom";
@@ -30,6 +30,17 @@ async function refresh(force = false): Promise<void> {
     shownRevision = revision;
   } catch (error) {
     if (load === loads) report("history", String(error));
+  }
+}
+
+/** Marks a phone, whose look differs. */
+async function checkDevice(): Promise<void> {
+  try {
+    const device = await call<Device>("device");
+    document.body.classList.toggle("phone", device.phone);
+    report("device", null);
+  } catch (error) {
+    report("device", String(error));
   }
 }
 
@@ -65,6 +76,7 @@ function showLive(live: Live): void {
 
 async function start(): Promise<void> {
   await connect();
+  await checkDevice();
   const reload = () => refresh(true);
   apps.init(reload);
   activity.init(reload);

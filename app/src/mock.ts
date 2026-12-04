@@ -10,6 +10,7 @@ const GB = 1 << 30;
 const TODAY = Date.UTC(2026, 11, 4);
 const DAY_MS = 86_400_000;
 const NOW_HOUR = 14;
+const QUERY = new URLSearchParams(location.search);
 
 /** A repeatable number from 0 to 1 for each seed. */
 function noise(seed: number): number {
@@ -259,6 +260,8 @@ const live: Live = {
 const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   overview: () => overview,
   live_chart: liveChart,
+  // `&phone=1` shows the phone's wording.
+  device: () => ({ phone: QUERY.get("phone") === "1" }),
   apps: appList,
   app_detail: (args) => detail(args.app),
   activity,

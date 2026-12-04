@@ -79,6 +79,12 @@ nav svg {
   stroke-linejoin: round;
 }
 
+body:not(.phone) .phone-only,
+body.phone .desktop-only,
+body.phone .rate {
+  display: none;
+}
+
 main {
   min-width: 0;
   padding: 24px;
@@ -796,8 +802,20 @@ i.h0 {
     color: var(--accent-text);
   }
 
+  /* Keeps scrolled content from showing through the phone's status bar. */
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: env(safe-area-inset-top);
+    background: var(--page);
+  }
+
   main {
-    padding: 16px 12px calc(76px + env(safe-area-inset-bottom));
+    padding: calc(16px + env(safe-area-inset-top)) 12px calc(76px + env(safe-area-inset-bottom));
   }
 
   .card {

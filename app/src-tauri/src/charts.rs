@@ -257,6 +257,9 @@ pub fn peaks(store: &Store, day: NaiveDate, bits: bool) -> Result<Chart, String>
     })
 }
 
+/// The fewest samples between two minute labels on the live chart, so the labels never overlap.
+const MIN_MARK_GAP: usize = LIVE_SAMPLES / 6;
+
 /// Live speed over the last five minutes; the newest sample sits at the right edge.
 pub fn live<'a>(samples: impl ExactSizeIterator<Item = &'a Sample>, bits: bool) -> Chart {
     let first_slot = LIVE_SAMPLES.saturating_sub(samples.len());
@@ -269,6 +272,10 @@ pub fn live<'a>(samples: impl ExactSizeIterator<Item = &'a Sample>, bits: bool) 
             if minute
                 .replace(sample.at.minute())
                 .is_some_and(|last| last != sample.at.minute())
+                // After a pause (sleep, the app in the background) minutes change within a few samples.
+                && x_marks
+                    .last()
+                    .is_none_or(|mark: &Mark| slot - mark.slot >= MIN_MARK_GAP)
             {
                 x_marks.push(Mark {
                     slot,
@@ -529,6 +536,13 @@ pub(crate) mod tests {
         assert_eq!(chart.x_marks[0].label, "2:52\u{202F}PM");
         assert_eq!(chart.summary, "Now download 312 Kbps, upload 4.0 Kbps.");
         assert_eq!(live([].iter(), true).summary, "No speed samples yet.");
+
+        let paused = [0, 2, 240, 360, 480].map(|second| Sample {
+            at: at(second),
+            down: 0,
+            up: 0,
+        });
+        assert_eq!(live(paused.iter(), true).x_marks.len(), 1);
     }
 
     #[test]
