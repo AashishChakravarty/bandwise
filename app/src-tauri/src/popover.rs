@@ -136,11 +136,37 @@ fn origin(item: &PhysicalRect, screen_left: f64, screen_right: f64, scale: f64) 
 struct PhysicalRect {
     x: f64,
     y: f64,
+    width: f64,
     height: f64,
 }
 
-/// Shows the popover under the menu bar item at `item`, or hides it when it is showing.
-pub fn toggle(app: &AppHandle, item: Rect) {
+/// A screen's top-left corner in physical pixels and its scale factor.
+#[derive(Clone, Copy, PartialEq)]
+struct Screen {
+    x: f64,
+    y: f64,
+    scale: f64,
+}
+
+/// The item's rectangle on the screen that was clicked. macOS shows the item on every screen but
+/// reports the rectangle of one copy, so on another screen the item is taken to be centred on the click.
+fn item_on(clicked: Screen, reported: Screen, item: PhysicalRect, click_x: f64) -> PhysicalRect {
+    if clicked == reported {
+        return item;
+    }
+    let ratio = clicked.scale / reported.scale;
+    let width = item.width * ratio;
+    PhysicalRect {
+        x: click_x - width / 2.0,
+        y: clicked.y + (item.y - reported.y) * ratio,
+        width,
+        height: item.height * ratio,
+    }
+}
+
+/// Shows the popover under the menu bar item at `item` on the screen that was clicked at `click`, or
+/// hides it when it is showing.
+pub fn toggle(app: &AppHandle, item: Rect, click: PhysicalPosition<f64>) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
@@ -163,9 +189,26 @@ pub fn toggle(app: &AppHandle, item: Rect) {
     let item = PhysicalRect {
         x: position.x,
         y: position.y,
+        width: size.width,
         height: size.height,
     };
-    let monitor = app.monitor_from_point(item.x, item.y).ok().flatten();
+    let screen = |monitor: &tauri::Monitor| Screen {
+        x: f64::from(monitor.position().x),
+        y: f64::from(monitor.position().y),
+        scale: monitor.scale_factor(),
+    };
+    let reported = app.monitor_from_point(item.x, item.y).ok().flatten();
+    let monitor = app
+        .monitor_from_point(click.x, click.y)
+        .ok()
+        .flatten()
+        .or_else(|| reported.clone());
+    let item = match (&monitor, &reported) {
+        (Some(clicked), Some(reported)) => {
+            item_on(screen(clicked), screen(reported), item, click.x)
+        }
+        _ => item,
+    };
     let (scale, screen_left, screen_right) = monitor.map_or((1.0, 0.0, f64::MAX), |monitor| {
         let left = f64::from(monitor.position().x);
         (
@@ -209,10 +252,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_item_moves_to_the_screen_that_was_clicked() {
+        let main = Screen {
+            x: 0.0,
+            y: 0.0,
+            scale: 2.0,
+        };
+        let second = Screen {
+            x: 3024.0,
+            y: -200.0,
+            scale: 1.0,
+        };
+        let item = || PhysicalRect {
+            x: 2000.0,
+            y: 0.0,
+            width: 300.0,
+            height: 48.0,
+        };
+
+        let same = item_on(main, main, item(), 2100.0);
+        assert_eq!((same.x, same.y, same.height), (2000.0, 0.0, 48.0));
+
+        let moved = item_on(second, main, item(), 4000.0);
+        assert_eq!(
+            (moved.x, moved.y, moved.width, moved.height),
+            (3925.0, -200.0, 150.0, 24.0)
+        );
+    }
+
+    #[test]
     fn the_panel_opens_under_the_item_and_stays_on_screen() {
         let item = |x| PhysicalRect {
             x,
             y: 0.0,
+            width: 300.0,
             height: 48.0,
         };
         // 2x screen 3000 px wide: the panel is 720 px and the margin 48 px.
