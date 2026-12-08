@@ -56,9 +56,22 @@ On a Mac only, for now:
 
 The pictures are drawn from sample data.
 
+## Download
+
+Get the latest version from the
+[Releases page](https://github.com/AashishChakravarty/bandwise/releases/latest):
+
+- **macOS:** the `.dmg` file. Open it and drag Bandwise onto Applications. It runs on Apple silicon
+  and Intel Macs.
+- **Windows:** the `-setup.exe` file. It installs for your user account, without administrator rights.
+
+The first time you open it, the system warns that the app is unsigned:
+[here is how to open it](#opening-a-build-someone-shared-with-you). After that Bandwise keeps itself up
+to date.
+
 ## Build
 
-There are no downloads yet, so Bandwise is built from source. You need [Rust](https://rustup.rs),
+To build it yourself you need [Rust](https://rustup.rs),
 [Node.js](https://nodejs.org) 20 or later and
 [Tauri's prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
