@@ -50,17 +50,17 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Bandwise ${{ github.ref_name }}
           releaseDraft: true
+          # GitHub shows every line break in release notes, so each paragraph is one line.
           releaseBody: |
-            **macOS:** download the `.dmg`, open it and drag Bandwise onto Applications.
-            **Windows:** download and run the `-setup.exe`.
+            **Download**
+            - **macOS:** the `.dmg` file. Open it and drag Bandwise onto Applications. Works on Apple silicon and Intel Macs.
+            - **Windows:** the `-setup.exe` file. Run it; no administrator rights are needed.
 
-            The builds are not signed by Apple or Microsoft, so each system warns the first time you open
-            one. The README explains how to get past that:
-            https://github.com/AashishChakravarty/bandwise#opening-a-build-someone-shared-with-you
+            **Opening it the first time:** the builds are not signed by Apple or Microsoft, so the system warns you once. [How to get past the warning](https://github.com/AashishChakravarty/bandwise#opening-a-build-someone-shared-with-you).
 
-            Bandwise updates itself from these releases, unless you turn that off in Settings.
+            **Updates:** Bandwise keeps itself up to date from these releases, unless you turn that off in Settings.
 
-            What changed: https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md
+            [What's in this version](https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md)
           updaterJsonPreferNsis: true
           # The signatures are inside latest.json, which is where the app reads them.
           uploadUpdaterSignatures: false
