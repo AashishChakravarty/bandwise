@@ -1,6 +1,6 @@
 /*
- * The Mac look: the dashboard window in the sizes, weights, colours and control styles of the native
- * SwiftUI app (Sources/Bandwise/Theme.swift and its pages), and the menu bar popover.
+ * The Mac look: the dashboard window in the sizes, weights, colours and control styles of a native
+ * macOS app, and the menu bar popover.
  * The dashboard rules apply only to the wide desktop layout, so phones and narrow windows keep styles.css.
  */
 
