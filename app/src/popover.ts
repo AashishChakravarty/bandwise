@@ -6,12 +6,12 @@
  * the Rust side its height, which sizes the window.
  */
 import { act, call, onPopoverShown, type Chart, type Live, type Popover } from "./api";
-import { sparkline } from "./charts";
+import { seriesChart } from "./charts";
 import { byId, choiceGroup, element, report, setRows, setText } from "./dom";
 import { appIcon } from "./pictures";
 
 const ACTIVE_APPS = 3;
-const CHART_HEIGHT = 44;
+const CHART_HEIGHT = 100;
 const PERIOD_KEY = "popoverPeriod";
 const PERIODS = ["today", "week", "month"];
 /** The clear space beside the panel in its window, and half the arrow's width, in points, as in the styles. */
@@ -86,7 +86,7 @@ export async function load(): Promise<() => void> {
   return () => render(popover);
 }
 
-/** Shows a live reading: current speed, the last two minutes and the busiest apps. */
+/** Shows a live reading: current speed, the last five minutes on a chart with time and speed axes, and the busiest apps. */
 export async function live(reading: Live): Promise<void> {
   setText("pop-down", reading.down_text);
   setText("pop-up", reading.up_text);
@@ -97,7 +97,11 @@ export async function live(reading: Live): Promise<void> {
   );
   report("sampling", reading.problem);
   if (document.visibilityState !== "visible") return;
-  sparkline(byId("pop-chart"), await call<Chart>("live_chart"), CHART_HEIGHT);
+  seriesChart(byId("pop-chart"), "Live speed over the last 5 minutes", await call<Chart>("live_chart"), "lines", {
+    live: true,
+    height: CHART_HEIGHT,
+    wide: true,
+  });
 }
 
 /** Wires the period switch, the speed limit switch, the buttons, the Escape key, the arrow's place and the open and close animation; `reload` refetches the history. */

@@ -1135,7 +1135,33 @@ body.popover {
   }
 
   #pop-chart {
-    height: 44px;
+    height: 100px;
+  }
+
+  .grid {
+    stroke-width: 0.5;
+  }
+
+  .axis {
+    font-size: 9px;
+  }
+
+  .l-down,
+  .l-up {
+    stroke-width: 1.5;
+  }
+
+  .tooltip {
+    gap: 3px 12px;
+    min-width: 130px;
+    padding: 6px 8px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+
+  .tooltip .swatch {
+    width: 8px;
+    height: 8px;
   }
 
   #pop-active-empty,

@@ -11,7 +11,6 @@ const LABEL_CHAR_WIDTH = 6.4;
 const WIDE_LABEL_CHAR_WIDTH = 5.6;
 const HEAT_ROW_HEIGHT = 26;
 const WIDE_HEAT_ROW_HEIGHT = 33;
-const SPARKLINE_SAMPLES = 60;
 
 /** How a download and upload series is drawn. */
 export type Style = "bars" | "lines" | "points";
@@ -185,14 +184,15 @@ function placeTip(view: View, x: number, y: number): void {
 /**
  * Draws a download and upload series: stacked bars, two lines over a filled area, or two lines with
  * a point marker per value (round for download, square for upload). `live` charts change every few
- * seconds, so their text alternative is the summary alone instead of a table.
+ * seconds, so their text alternative is the summary alone instead of a table. `wide` picks the Mac
+ * look of the axes; it is the wide desktop layout's unless given.
  */
 export function seriesChart(
   host: HTMLElement,
   name: string,
   chart: Chart,
   style: Style,
-  options: { height?: number; live?: boolean } = {},
+  options: { height?: number; live?: boolean; wide?: boolean } = {},
 ): void {
   const height = options.height ?? 200;
   const alternative = options.live
@@ -212,7 +212,7 @@ export function seriesChart(
     view.columns = 0;
     view.draw = (width) => {
       // The wide desktop layout has smaller axis text and starts a label at its slot's left edge, as the native Mac charts do.
-      const wide = wideDesktop();
+      const wide = options.wide ?? wideDesktop();
       const charWidth = wide ? WIDE_LABEL_CHAR_WIDTH : LABEL_CHAR_WIDTH;
       const ticks = chart.y_ticks;
       const top = ticks[ticks.length - 1]?.value || 1;
@@ -236,10 +236,11 @@ export function seriesChart(
       while ((chart.x_marks.length / every) * widest > plotWidth) every *= 2;
       chart.x_marks.forEach((mark, index) => {
         if (index % every !== 0) return;
+        const start = x(mark.slot) - (style === "bars" ? slotWidth / 2 - 2 : 0);
+        // A label that would run past the right edge is left out rather than cut off.
+        if (wide && start + mark.label.length * charWidth > width) return;
         root.append(
-          wide
-            ? label(mark.label, x(mark.slot) - (style === "bars" ? slotWidth / 2 - 2 : 0), height - 6, "start")
-            : label(mark.label, x(mark.slot), height - 6, "middle"),
+          wide ? label(mark.label, start, height - 6, "start") : label(mark.label, x(mark.slot), height - 6, "middle"),
         );
       });
 
@@ -376,24 +377,4 @@ export function heatmapChart(host: HTMLElement, name: string, data: Heatmap): vo
       };
     };
   });
-}
-
-/** Draws the last two minutes of a live speed chart with no axes, for the menu bar popover. */
-export function sparkline(host: HTMLElement, chart: Chart, height: number): void {
-  const points = chart.points.slice(-SPARKLINE_SAMPLES);
-  const width = host.clientWidth;
-  if (width === 0 || points.length < 2) return;
-  const top = Math.max(1, ...points.map((point) => Math.max(point.down, point.up)));
-  const first = points[0].slot;
-  const span = Math.max(1, points[points.length - 1].slot - first);
-  const root = svg("svg", "", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img" });
-  root.setAttribute("aria-label", chart.summary);
-  drawLines(
-    root,
-    points,
-    (slot) => ((slot - first) / span) * width,
-    (value) => 1 + (height - 2) * (1 - value / top),
-    false,
-  );
-  host.replaceChildren(root);
 }
