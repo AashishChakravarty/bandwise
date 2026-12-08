@@ -937,6 +937,7 @@ body.popover {
     width: 360px;
     margin: 0 24px 24px;
     overflow: hidden;
+    transform-origin: top;
     border-radius: 12px;
     background: var(--page);
     box-shadow:

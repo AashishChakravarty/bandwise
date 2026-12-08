@@ -448,4 +448,5 @@ export const mock: Backend = {
   },
   onLive: async (handler) => handler(live),
   onNavigate: async () => {},
+  onPopoverShown: async () => {},
 };

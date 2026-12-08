@@ -2,19 +2,21 @@
 //! closes when it loses focus.
 
 use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use bandwise_core::{Store, date_key, format_bytes};
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder,
 };
 
 use crate::appkit::PointerScreen;
 use crate::apps::Span;
 use crate::charts::{next_day, text};
+use crate::lock;
 use crate::overview::{self, AppRow, LimitUse, TOP_APPS, app_rows};
 use crate::settings::Settings;
 
@@ -28,6 +30,10 @@ const MAX_HEIGHT: f64 = 900.0;
 /// A click on the menu bar item while the popover is open first takes its focus away, which closes
 /// it; a click this soon after that must not open it again.
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
+/// The event that tells the interface the window was shown (`true`) or is about to hide (`false`).
+const SHOWN_EVENT: &str = "popover";
+/// How long the window stays up after `SHOWN_EVENT` says it is closing, so the panel can fade out.
+const CLOSE_FADE: Duration = Duration::from_millis(150);
 
 const COSTLY_APPS: usize = 3;
 
@@ -99,7 +105,7 @@ pub fn load(
     })
 }
 
-/// When the popover was last hidden.
+/// When the popover last began to close.
 #[derive(Default)]
 pub struct Hidden(Mutex<Option<Instant>>);
 
@@ -156,18 +162,11 @@ pub fn toggle(app: &AppHandle, item: Rect) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
-    if window.is_visible().unwrap_or(false) {
-        hide(app);
+    if closed_just_now(*lock(&app.state::<Hidden>().0)) {
         return;
     }
-    let just_hidden = app
-        .state::<Hidden>()
-        .0
-        .lock()
-        .ok()
-        .and_then(|hidden| *hidden)
-        .is_some_and(|at| at.elapsed() < REOPEN_GUARD);
-    if just_hidden {
+    if window.is_visible().unwrap_or(false) {
+        hide(app);
         return;
     }
     let position = item.position.to_physical::<f64>(1.0);
@@ -202,9 +201,16 @@ pub fn toggle(app: &AppHandle, item: Rect) {
     }
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = app.emit_to(LABEL, SHOWN_EVENT, true);
 }
 
-/// Hides the popover and notes when, for the guard against an immediate reopen.
+/// Whether a close that began at `closed` is still fading out, or so recent that the click which
+/// caused it may still be arriving.
+fn closed_just_now(closed: Option<Instant>) -> bool {
+    closed.is_some_and(|at| at.elapsed() < CLOSE_FADE + REOPEN_GUARD)
+}
+
+/// Closes the popover: the interface fades the panel out, then the window hides.
 pub fn hide(app: &AppHandle) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
@@ -212,10 +218,19 @@ pub fn hide(app: &AppHandle) {
     if !window.is_visible().unwrap_or(false) {
         return;
     }
-    let _ = window.hide();
-    if let Ok(mut hidden) = app.state::<Hidden>().0.lock() {
-        *hidden = Some(Instant::now());
+    {
+        let state = app.state::<Hidden>();
+        let mut closed = lock(&state.0);
+        if closed_just_now(*closed) {
+            return;
+        }
+        *closed = Some(Instant::now());
     }
+    let _ = app.emit_to(LABEL, SHOWN_EVENT, false);
+    thread::spawn(move || {
+        thread::sleep(CLOSE_FADE);
+        let _ = window.hide();
+    });
 }
 
 /// Fits the window to the panel's height in points, as the interface measured it.
@@ -246,6 +261,14 @@ mod tests {
             item_left(3200.0, 300.0, &screen(2500.0)),
             2500.0 - WIDTH / 2.0
         );
+    }
+
+    #[test]
+    fn a_close_blocks_another_until_the_fade_and_the_guard_have_passed() {
+        let now = Instant::now();
+        assert!(!closed_just_now(None));
+        assert!(closed_just_now(Some(now)));
+        assert!(!closed_just_now(now.checked_sub(CLOSE_FADE + REOPEN_GUARD)));
     }
 
     #[test]

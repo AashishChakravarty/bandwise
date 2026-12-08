@@ -190,6 +190,8 @@ export interface Backend {
   onLive(handler: (live: Live) => void): Promise<void>;
   /** Calls `handler` with a screen's name when the popover asks the dashboard to show it. */
   onNavigate(handler: (screen: string) => void): Promise<void>;
+  /** Calls `handler` when the popover's window is shown (`true`) or about to hide (`false`), and once at the start. */
+  onPopoverShown(handler: (shown: boolean) => void): Promise<void>;
 }
 
 const app: Backend = {
@@ -199,6 +201,10 @@ const app: Backend = {
   },
   onNavigate: async (handler) => {
     await listen<string>("navigate", (event) => handler(event.payload));
+  },
+  onPopoverShown: async (handler) => {
+    await listen<boolean>("popover", (event) => handler(event.payload));
+    handler(document.visibilityState === "visible");
   },
 };
 
@@ -228,6 +234,11 @@ export function onLive(handler: (live: Live) => void): Promise<void> {
 /** Subscribes to the popover's requests for a screen. */
 export function onNavigate(handler: (screen: string) => void): Promise<void> {
   return backend.onNavigate(handler);
+}
+
+/** Subscribes to the popover's window being shown and starting to close. */
+export function onPopoverShown(handler: (shown: boolean) => void): Promise<void> {
+  return backend.onPopoverShown(handler);
 }
 
 /** Runs a command that changes something and shows its error, if any, in the alert banner. */

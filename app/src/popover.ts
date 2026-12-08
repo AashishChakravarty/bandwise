@@ -3,7 +3,7 @@
  * the month's totals, the top apps of a period, the speed limit switch and the buttons that open
  * the dashboard or quit. It tells the Rust side its height, which sizes the window.
  */
-import { act, call, type Chart, type Live, type Popover } from "./api";
+import { act, call, onPopoverShown, type Chart, type Live, type Popover } from "./api";
 import { sparkline } from "./charts";
 import { byId, choiceGroup, element, report, setRows, setText } from "./dom";
 import { appIcon } from "./pictures";
@@ -12,6 +12,10 @@ const ACTIVE_APPS = 3;
 const CHART_HEIGHT = 44;
 const PERIOD_KEY = "popoverPeriod";
 const PERIODS = ["today", "week", "month"];
+/** The panel's closed look; opening plays from it and closing plays back to it. The Rust side waits 150 ms before it hides the window. */
+const CLOSED: Keyframe[] = [{ opacity: 0, transform: "translateY(-8px) scale(0.97)" }, { opacity: 1, transform: "none" }];
+const OPEN_MS = 160;
+const CLOSE_MS = 110;
 
 const stored = localStorage.getItem(PERIOD_KEY) ?? "";
 let period = PERIODS.includes(stored) ? stored : "today";
@@ -80,7 +84,7 @@ export async function live(reading: Live): Promise<void> {
   sparkline(byId("pop-chart"), await call<Chart>("live_chart"), CHART_HEIGHT);
 }
 
-/** Wires the period switch, the speed limit switch, the buttons and the Escape key; `reload` refetches the history. */
+/** Wires the period switch, the speed limit switch, the buttons, the Escape key and the open and close animation; `reload` refetches the history. */
 export function init(reload: () => void): void {
   choiceGroup("pop-period", period, (value) => {
     period = value;
@@ -100,6 +104,18 @@ export function init(reload: () => void): void {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") act("hide_popover", {});
   });
+  const panel = byId("page-popover");
+  let fade: Animation | undefined;
+  onPopoverShown((shown) => {
+    fade?.cancel();
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    fade = panel.animate(CLOSED, {
+      duration: still ? 0 : shown ? OPEN_MS : CLOSE_MS,
+      easing: "ease-out",
+      direction: shown ? "normal" : "reverse",
+      fill: shown ? "none" : "forwards",
+    });
+  }).catch((error) => report("action", String(error)));
   new ResizeObserver(([entry]) => {
     call("popover_height", { height: entry.borderBoxSize[0].blockSize }).catch(() => {});
   }).observe(byId("page-popover"));
