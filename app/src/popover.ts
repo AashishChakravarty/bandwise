@@ -100,7 +100,7 @@ export async function live(reading: Live): Promise<void> {
   seriesChart(byId("pop-chart"), "Live speed over the last 5 minutes", await call<Chart>("live_chart"), "lines", {
     live: true,
     height: CHART_HEIGHT,
-    wide: true,
+    compact: true,
   });
 }
 

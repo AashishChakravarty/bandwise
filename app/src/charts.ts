@@ -9,6 +9,7 @@ import { element, wideDesktop } from "./dom";
 const SVG = "http://www.w3.org/2000/svg";
 const LABEL_CHAR_WIDTH = 6.4;
 const WIDE_LABEL_CHAR_WIDTH = 5.6;
+const COMPACT_LABEL_CHAR_WIDTH = 4.6;
 const HEAT_ROW_HEIGHT = 26;
 const WIDE_HEAT_ROW_HEIGHT = 33;
 
@@ -184,15 +185,16 @@ function placeTip(view: View, x: number, y: number): void {
 /**
  * Draws a download and upload series: stacked bars, two lines over a filled area, or two lines with
  * a point marker per value (round for download, square for upload). `live` charts change every few
- * seconds, so their text alternative is the summary alone instead of a table. `wide` picks the Mac
- * look of the axes; it is the wide desktop layout's unless given.
+ * seconds, so their text alternative is the summary alone instead of a table. A `compact` chart, for
+ * the menu bar popover, has the Mac look with smaller axis text, and its value axis is a narrow
+ * column of plain numbers under the top value, which alone carries the unit.
  */
 export function seriesChart(
   host: HTMLElement,
   name: string,
   chart: Chart,
   style: Style,
-  options: { height?: number; live?: boolean; wide?: boolean } = {},
+  options: { height?: number; live?: boolean; compact?: boolean } = {},
 ): void {
   const height = options.height ?? 200;
   const alternative = options.live
@@ -212,11 +214,16 @@ export function seriesChart(
     view.columns = 0;
     view.draw = (width) => {
       // The wide desktop layout has smaller axis text and starts a label at its slot's left edge, as the native Mac charts do.
-      const wide = options.wide ?? wideDesktop();
-      const charWidth = wide ? WIDE_LABEL_CHAR_WIDTH : LABEL_CHAR_WIDTH;
+      const compact = options.compact ?? false;
+      const wide = compact || wideDesktop();
+      const charWidth = compact ? COMPACT_LABEL_CHAR_WIDTH : wide ? WIDE_LABEL_CHAR_WIDTH : LABEL_CHAR_WIDTH;
       const ticks = chart.y_ticks;
       const top = ticks[ticks.length - 1]?.value || 1;
-      const left = Math.max(...ticks.map((tick) => tick.label.length), 1) * charWidth + 10;
+      // Every tick is a number and the same unit, so the number alone is the text before the space.
+      const number = (text: string) => text.split(" ")[0];
+      const left = compact
+        ? Math.max(...ticks.slice(0, -1).map((tick) => number(tick.label).length), 1) * charWidth + 6
+        : Math.max(...ticks.map((tick) => tick.label.length), 1) * charWidth + 10;
       const [right, above, below] = [8, 10, 22];
       const plotWidth = Math.max(1, width - left - right);
       const plotHeight = height - above - below;
@@ -225,12 +232,17 @@ export function seriesChart(
       const y = (value: number) => above + plotHeight * (1 - Math.min(value, top) / top);
       const root = canvas(view, width, height);
 
-      for (const tick of ticks) {
+      ticks.forEach((tick, index) => {
+        const line = y(tick.value);
         root.append(
-          svg("line", "grid", { x1: left, x2: width - right, y1: y(tick.value), y2: y(tick.value) }),
-          label(tick.label, left - 6, y(tick.value) + 4, "end"),
+          svg("line", "grid", { x1: left, x2: width - right, y1: line, y2: line }),
+          !compact
+            ? label(tick.label, left - 6, line + 4, "end")
+            : index === ticks.length - 1
+              ? label(tick.label, 0, line - 3, "start")
+              : label(number(tick.label), left - 4, line + 3, "end"),
         );
-      }
+      });
       const widest = Math.max(...chart.x_marks.map((mark) => mark.label.length), 1) * charWidth + (wide ? 8 : 12);
       let every = 1;
       while ((chart.x_marks.length / every) * widest > plotWidth) every *= 2;
