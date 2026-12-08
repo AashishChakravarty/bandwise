@@ -475,6 +475,13 @@ fn live_chart(state: State<'_>) -> Chart {
     charts::live(lock(&state.history).iter(), bits)
 }
 
+/// Live speed over the last minute, for the menu bar popover.
+#[tauri::command(async)]
+fn recent_chart(state: State<'_>) -> Chart {
+    let bits = state.speed_in_bits();
+    charts::recent(lock(&state.history).iter(), bits)
+}
+
 /// Every app's usage over a period, in the chosen order; optionally only what costly connections carried.
 #[tauri::command(async, rename_all = "snake_case")]
 fn apps(state: State<'_>, period: Span, sort: Sort, costly_only: bool) -> Result<AppList, String> {
@@ -815,6 +822,7 @@ pub fn run() {
             quit,
             picture,
             live_chart,
+            recent_chart,
             apps,
             app_detail,
             set_budget,

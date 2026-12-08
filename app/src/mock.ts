@@ -140,6 +140,21 @@ function liveChart(): Chart {
   return rateChart(150, points, marks, "Now download 8.3 Mbps, upload 1.6 Mbps.");
 }
 
+/** The last minute of the live chart, as the menu bar popover shows it. */
+function recentChart(): Chart {
+  const live = liveChart();
+  const points = live.points.slice(-30).map((point, slot) => ({ ...point, slot }));
+  const peak = Math.max(...points.map((point) => Math.max(point.down, point.up)));
+  const marks = [
+    { slot: 0, label: "1 min ago" },
+    { slot: 14, label: "30 s ago" },
+    { slot: 29, label: "now" },
+  ];
+  const chart = rateChart(30, points, marks, live.summary);
+  chart.y_ticks = [...chart.y_ticks.filter((tick) => tick.value < peak * 0.85), { value: peak, label: rate(peak) }];
+  return chart;
+}
+
 function peaks(): Chart {
   const points = Array.from({ length: NOW_HOUR }, (_, hour) =>
     ratePoint(
@@ -431,6 +446,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   quit: () => null,
   picture,
   live_chart: liveChart,
+  recent_chart: recentChart,
   // `&phone=1` shows the phone's wording.
   device: () => ({ phone: QUERY.get("phone") === "1" }),
   apps: appList,

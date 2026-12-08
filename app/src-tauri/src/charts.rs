@@ -304,6 +304,65 @@ pub fn live<'a>(samples: impl ExactSizeIterator<Item = &'a Sample>, bits: bool) 
     }
 }
 
+/// The samples in the menu bar popover's chart: one minute, at a sample every two seconds.
+pub const RECENT_SAMPLES: usize = 30;
+/// A round value on the speed axis is left out at or above this part of the peak, where its label
+/// would crowd the peak's.
+const PEAK_CLEARANCE: f64 = 0.85;
+
+/// Live speed over the last minute, for the menu bar popover. The newest sample sits at the right
+/// edge, the speed axis ends at the highest rate of that minute, and the time axis counts back from
+/// now.
+pub fn recent<'a>(samples: impl ExactSizeIterator<Item = &'a Sample>, bits: bool) -> Chart {
+    let older = samples.len().saturating_sub(RECENT_SAMPLES);
+    let first_slot = RECENT_SAMPLES - (samples.len() - older);
+    let points: Vec<Point> = samples
+        .skip(older)
+        .enumerate()
+        .map(|(index, sample)| {
+            rate_point(
+                first_slot + index,
+                sample.at.format("%-I:%M:%S\u{202F}%p").to_string(),
+                sample.down,
+                sample.up,
+                bits,
+            )
+        })
+        .collect();
+    let peak = points
+        .iter()
+        .map(|point| point.down.max(point.up))
+        .max()
+        .unwrap_or(0);
+    let mut y_ticks: Vec<Tick> = axis_ticks(peak as f64, bits, true, TICK_COUNT)
+        .into_iter()
+        .filter(|tick| tick.value < peak as f64 * PEAK_CLEARANCE)
+        .collect();
+    y_ticks.push(Tick {
+        value: peak as f64,
+        label: format_rate(peak, bits),
+    });
+    let summary = match points.last() {
+        Some(now) => format!("Now download {}, upload {}.", now.down_text, now.up_text),
+        None => "No speed samples yet.".to_string(),
+    };
+    let mark = |slot: usize, label: &str| Mark {
+        slot,
+        label: label.to_string(),
+    };
+    Chart {
+        slots: RECENT_SAMPLES,
+        y_ticks,
+        points,
+        x_marks: vec![
+            mark(0, "1 min ago"),
+            mark(RECENT_SAMPLES / 2 - 1, "30 s ago"),
+            mark(RECENT_SAMPLES - 1, "now"),
+        ],
+        summary,
+    }
+}
+
 /// Bytes by weekday and hour over the `weeks` weeks ending today.
 pub fn heatmap(store: &Store, today: NaiveDate, weeks: u64) -> Result<Heatmap, String> {
     let start = days_before(today, (weeks * 7).saturating_sub(1));
@@ -543,6 +602,56 @@ pub(crate) mod tests {
             up: 0,
         });
         assert_eq!(live(paused.iter(), true).x_marks.len(), 1);
+    }
+
+    #[test]
+    fn recent_chart_covers_the_last_minute_and_tops_out_at_its_peak() {
+        let at = |second: u32| {
+            Local
+                .with_ymd_and_hms(2026, 12, 4, 14, 51 + second / 60, second % 60)
+                .single()
+                .expect("time")
+        };
+        let samples: Vec<Sample> = (0..40)
+            .map(|index| Sample {
+                at: at(index * 2),
+                down: i64::from(index) * 1000,
+                up: 500,
+            })
+            .collect();
+
+        let chart = recent(samples.iter(), true);
+        assert_eq!(chart.slots, RECENT_SAMPLES);
+        assert_eq!(chart.points.len(), 30);
+        assert_eq!((chart.points[0].slot, chart.points[0].down), (0, 10_000));
+        assert_eq!(chart.points[29].slot, 29);
+        let ticks: Vec<(f64, &str)> = chart
+            .y_ticks
+            .iter()
+            .map(|tick| (tick.value, tick.label.as_str()))
+            .collect();
+        // The peak is 312 Kbps; the round value at 300 Kbps is too close to it to be shown.
+        assert_eq!(
+            ticks,
+            [
+                (0.0, "0"),
+                (12_500.0, "100 Kbps"),
+                (25_000.0, "200 Kbps"),
+                (39_000.0, "312 Kbps")
+            ]
+        );
+        let marks: Vec<(usize, &str)> = chart
+            .x_marks
+            .iter()
+            .map(|mark| (mark.slot, mark.label.as_str()))
+            .collect();
+        assert_eq!(marks, [(0, "1 min ago"), (14, "30 s ago"), (29, "now")]);
+        assert_eq!(chart.summary, "Now download 312 Kbps, upload 4.0 Kbps.");
+
+        assert_eq!(recent(samples[..5].iter(), true).points[0].slot, 25);
+        let none = recent([].iter(), true);
+        assert_eq!(none.summary, "No speed samples yet.");
+        assert_eq!(none.y_ticks.len(), 1);
     }
 
     #[test]

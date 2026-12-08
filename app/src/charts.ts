@@ -186,8 +186,9 @@ function placeTip(view: View, x: number, y: number): void {
  * Draws a download and upload series: stacked bars, two lines over a filled area, or two lines with
  * a point marker per value (round for download, square for upload). `live` charts change every few
  * seconds, so their text alternative is the summary alone instead of a table. A `compact` chart, for
- * the menu bar popover, has the Mac look with smaller axis text, and its value axis is a narrow
- * column of plain numbers under the top value, which alone carries the unit.
+ * the menu bar popover, has the Mac look with smaller axis text; its value axis is a narrow column
+ * of plain numbers under the top value, which alone carries the unit, and its first and last time
+ * labels sit at the plot's edges.
  */
 export function seriesChart(
   host: HTMLElement,
@@ -248,6 +249,12 @@ export function seriesChart(
       while ((chart.x_marks.length / every) * widest > plotWidth) every *= 2;
       chart.x_marks.forEach((mark, index) => {
         if (index % every !== 0) return;
+        if (compact) {
+          const last = mark.slot === chart.slots - 1;
+          const at = mark.slot === 0 ? left : last ? width - right : x(mark.slot);
+          root.append(label(mark.label, at, height - 6, mark.slot === 0 ? "start" : last ? "end" : "middle"));
+          return;
+        }
         const start = x(mark.slot) - (style === "bars" ? slotWidth / 2 - 2 : 0);
         // A label that would run past the right edge is left out rather than cut off.
         if (wide && start + mark.label.length * charWidth > width) return;

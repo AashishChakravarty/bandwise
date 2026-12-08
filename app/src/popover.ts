@@ -86,7 +86,7 @@ export async function load(): Promise<() => void> {
   return () => render(popover);
 }
 
-/** Shows a live reading: current speed, the last five minutes on a chart with time and speed axes, and the busiest apps. */
+/** Shows a live reading: current speed, the last minute on a chart with time and speed axes, and the busiest apps. */
 export async function live(reading: Live): Promise<void> {
   setText("pop-down", reading.down_text);
   setText("pop-up", reading.up_text);
@@ -97,7 +97,7 @@ export async function live(reading: Live): Promise<void> {
   );
   report("sampling", reading.problem);
   if (document.visibilityState !== "visible") return;
-  seriesChart(byId("pop-chart"), "Live speed over the last 5 minutes", await call<Chart>("live_chart"), "lines", {
+  seriesChart(byId("pop-chart"), "Live speed over the last minute", await call<Chart>("recent_chart"), "lines", {
     live: true,
     height: CHART_HEIGHT,
     compact: true,
