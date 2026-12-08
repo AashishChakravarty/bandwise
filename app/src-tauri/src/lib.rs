@@ -61,6 +61,9 @@ const SCAN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(300);
 const ITEM_PLACED_WAIT: std::time::Duration = std::time::Duration::from_millis(100);
 #[cfg(target_os = "macos")]
 const ITEM_PLACED_TRIES: u32 = 50;
+/// How long the Dock holds the active role before the dashboard takes it back with working menus.
+#[cfg(target_os = "macos")]
+const MENU_BAR_WAKE: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// Locks a mutex, carrying on with the data if another thread panicked while holding it.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -786,15 +789,79 @@ fn set_settings(state: State<'_>, choices: Choices) -> Result<(), String> {
     Ok(())
 }
 
-/// Shows the dashboard window. While it is open the app is in the Dock and the app switcher.
+/// Shows the dashboard window. While it is open the app is in the Dock and the app switcher, with
+/// its menus in the menu bar.
 #[cfg(target_os = "macos")]
 fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let was_open = window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false);
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    if !was_open {
+        // The menus of an app that has just left the menu bar stay dead until it is activated afresh.
+        let _ = app.run_on_main_thread(appkit::yield_to_dock);
+        std::thread::spawn(move || {
+            std::thread::sleep(MENU_BAR_WAKE);
+            let _ = window.set_focus();
+        });
     }
+}
+
+/// The app's menus in the menu bar: About, the update check, Settings and Quit under its name, a
+/// Window menu, and an Edit menu with only what its few text fields use. Without those Edit items
+/// macOS gives the fields no cut, copy or paste shortcuts.
+#[cfg(target_os = "macos")]
+fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Item, Submenu};
+
+    let about = AboutMetadata {
+        name: Some("Bandwise".to_string()),
+        version: Some(app.package_info().version.to_string()),
+        comments: Some("See where your internet goes.".to_string()),
+        copyright: Some("Free and open source under the MIT licence.".to_string()),
+        ..Default::default()
+    };
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
+    let updates = MenuItem::with_id(app, "updates", "Check for Updates…", true, None::<&str>)?;
+    let app_menu = Submenu::with_items(
+        app,
+        "Bandwise",
+        true,
+        &[
+            &Item::about(app, Some("About Bandwise"), Some(about))?,
+            &updates,
+            &Item::separator(app)?,
+            &settings,
+            &Item::separator(app)?,
+            &Item::hide(app, Some("Hide Bandwise"))?,
+            &Item::hide_others(app, None)?,
+            &Item::show_all(app, None)?,
+            &Item::separator(app)?,
+            &Item::quit(app, Some("Quit Bandwise"))?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &Item::cut(app, None)?,
+            &Item::copy(app, None)?,
+            &Item::paste(app, None)?,
+            &Item::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[&Item::minimize(app, None)?, &Item::close_window(app, None)?],
+    )?;
+    Menu::with_items(app, &[&app_menu, &edit, &window])
 }
 
 /// Shows the dashboard window and brings it to the front.
@@ -1001,6 +1068,15 @@ pub fn run() {
             set_throttle,
             set_open_at_login
         ]);
+    // Both menu items lead to the Settings screen; the update check also starts there at once.
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(build_menu)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "settings" => show_dashboard(app, Some("settings".to_string())),
+            "updates" => show_dashboard(app, Some("settings/update".to_string())),
+            _ => {}
+        });
     #[cfg(desktop)]
     let builder = builder.on_window_event(|window, event| match event {
         tauri::WindowEvent::CloseRequested { api, .. } => {

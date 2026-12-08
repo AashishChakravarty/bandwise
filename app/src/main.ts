@@ -77,6 +77,11 @@ function route(): void {
     app = null;
   }
   apps.open(screen === "apps" ? app : null);
+  // `#settings/update` is where the menu's "Check for Updates" leads: it runs the check on arrival.
+  if (screen === "settings" && rest[0] === "update") {
+    history.replaceState(null, "", "#settings");
+    settings.checkForUpdate();
+  }
   for (const key of Object.keys(SCREENS)) byId(`page-${key}`).hidden = key !== screen;
   setText("window-title", screen === "settings" ? "Settings" : "Bandwise");
   for (const link of byId("nav").querySelectorAll("a")) {

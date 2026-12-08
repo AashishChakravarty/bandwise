@@ -135,6 +135,12 @@ async function checkUpdate(button: HTMLButtonElement): Promise<void> {
   button.disabled = false;
 }
 
+/** Starts a check for a newer version, as pressing the button does. */
+export function checkForUpdate(): void {
+  const button = byId<HTMLButtonElement>("check-update");
+  if (!button.dataset.version && !button.disabled) button.click();
+}
+
 /** Fetches the settings; the returned function shows them. */
 export async function load(): Promise<() => void> {
   const settings = await call<Settings>("settings");

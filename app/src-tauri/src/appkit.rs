@@ -290,6 +290,17 @@ pub fn item_screen(reported_x: f64, reported_width: f64) -> Option<PointerScreen
     })
 }
 
+/// Hands the active role to the Dock for a moment. A menu bar app that has just become a regular app
+/// shows its menus, but they do not open until it is activated afresh; the caller does that next.
+pub fn yield_to_dock() {
+    let dock = objc2_app_kit::NSRunningApplication::runningApplicationsWithBundleIdentifier(
+        &objc2_foundation::NSString::from_str("com.apple.dock"),
+    );
+    if let Some(dock) = dock.firstObject() {
+        dock.activateWithOptions(objc2_app_kit::NSApplicationActivationOptions(0));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
