@@ -3,3 +3,15 @@ Bandwise.app/
 dist/
 .DS_Store
 target/
+
+# Never publish: signing keys, credentials and local data
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+.env
+.env.*
+*.sqlite
+*.sqlite-*
