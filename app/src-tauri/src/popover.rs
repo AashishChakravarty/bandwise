@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use bandwise_core::{Store, date_key, format_bytes};
+use bandwise_core::{Store, date_key, format_bytes, format_rate};
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use tauri::{
@@ -104,8 +104,9 @@ pub fn load(
         apps: app_rows(&apps, TOP_APPS),
         throttle_on: settings.throttle_on,
         throttle_text: format!(
-            "↓ {} Mbps  ↑ {} Mbps",
-            settings.throttle_down_mbps, settings.throttle_up_mbps
+            "↓ {}  ↑ {}",
+            cap_text(settings.throttle_down_mbps, settings.speed_in_bits),
+            cap_text(settings.throttle_up_mbps, settings.speed_in_bits)
         ),
     })
 }
@@ -272,6 +273,12 @@ pub fn set_height(app: &AppHandle, height: f64) {
     }
 }
 
+/// A speed limit, which is kept in megabits per second, in the unit chosen in Settings.
+fn cap_text(megabits_per_second: u32, bits: bool) -> String {
+    const BYTES_PER_MEGABIT: i64 = 125_000;
+    format_rate(i64::from(megabits_per_second) * BYTES_PER_MEGABIT, bits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,7 +360,8 @@ mod tests {
         assert_eq!(shown.month_limit.expect("limit").limit_text, "2 GB");
         assert!(shown.costly.is_none());
         assert_eq!(shown.apps.len(), 2);
-        assert_eq!(shown.throttle_text, "↓ 10 Mbps  ↑ 5 Mbps");
+        assert_eq!(shown.throttle_text, "↓ 1.2 MB/s  ↑ 610 KB/s");
+        assert!(cap_text(10, true).ends_with("Mbps"));
 
         let week =
             load(&store, today, Span::Week, &settings, Some("Low Data Mode")).expect("popover");
