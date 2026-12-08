@@ -15,8 +15,6 @@ concurrency:
 
 jobs:
   check:
-    # Free runners are for the public repository only.
-    if: github.repository == 'AashishChakravarty/bandwise'
     name: Check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
