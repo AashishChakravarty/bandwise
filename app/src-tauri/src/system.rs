@@ -194,9 +194,29 @@ pub fn run_apple_script(script: &str) -> Result<(), String> {
     }
 }
 
+/// True when `error`, from `run_apple_script`, says the user dismissed the password prompt.
+pub fn prompt_cancelled(error: &str) -> bool {
+    // AppleScript's number for a cancel; the words before it follow the user's language.
+    error.contains("(-128)")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dismissed_password_prompt_is_told_from_a_failure() {
+        assert!(prompt_cancelled(
+            "0:354: execution error: User cancelled. (-128)"
+        ));
+        assert!(prompt_cancelled(
+            "0:354: execution error: User canceled. (-128)"
+        ));
+        assert!(!prompt_cancelled(
+            "0:354: execution error: pfctl: Syntax error in config file (1)"
+        ));
+        assert!(!prompt_cancelled(""));
+    }
 
     #[test]
     fn route_output_needs_an_interface_and_a_gateway() {

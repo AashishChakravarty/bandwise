@@ -577,15 +577,18 @@ fn run_speed_test(state: State<'_>) -> Result<(), String> {
 }
 
 /// Turns the speed limit on or off with the caps in the settings. macOS asks for the administrator
-/// password each time.
+/// password each time; dismissing that prompt leaves the speed limit as it was.
 #[tauri::command(async)]
 fn set_throttle(state: State<'_>, on: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let interface = system::default_route().map_or_else(String::new, |route| route.interface);
         let script = lock(&state.settings).throttle_script(on, &interface)?;
-        system::run_apple_script(&script)
-            .map_err(|error| format!("Speed limit not changed: {error}"))?;
+        match system::run_apple_script(&script) {
+            Ok(()) => {}
+            Err(error) if system::prompt_cancelled(&error) => return Ok(()),
+            Err(error) => return Err(format!("Speed limit not changed: {error}")),
+        }
         let mut settings = lock(&state.settings);
         settings.set_throttle(on, system::boot_time());
         state.save_settings(&settings)
