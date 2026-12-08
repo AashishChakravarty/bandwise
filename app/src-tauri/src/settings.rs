@@ -64,7 +64,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             menu_bar_style: MenuBarStyle::default(),
-            speed_in_bits: true,
+            speed_in_bits: false,
             daily_limit_gb: 0.0,
             monthly_limit_gb: 0.0,
             daily_limit_unit: LimitUnit::default(),
@@ -351,7 +351,11 @@ mod tests {
 
     #[test]
     fn menu_bar_label_follows_the_style_and_unit() {
-        let mut settings = Settings::default();
+        assert!(!Settings::default().speed_in_bits);
+        let mut settings = Settings {
+            speed_in_bits: true,
+            ..Settings::default()
+        };
         let texts = |settings: &Settings| {
             let label = settings.menu_bar_label(250_000, 1_000, || "1.5 GB".to_string());
             let texts: Vec<String> = label.lines.into_iter().map(|line| line.text).collect();

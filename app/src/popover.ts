@@ -1,5 +1,6 @@
 /**
- * The menu bar popover: a header with the buttons that open the dashboard or quit, a
+ * The menu bar popover: an arrow that points at the menu bar item, a header with the version and
+ * the buttons that open the dashboard or quit, a
  * costly-connection notice, live speed with the busiest apps, today's and the month's totals with
  * what was downloaded and uploaded, the top apps of a period and the speed limit switch. It tells
  * the Rust side its height, which sizes the window.
@@ -13,7 +14,10 @@ const ACTIVE_APPS = 3;
 const CHART_HEIGHT = 44;
 const PERIOD_KEY = "popoverPeriod";
 const PERIODS = ["today", "week", "month"];
-/** The panel's closed look; opening plays from it and closing plays back to it. The Rust side waits 150 ms before it hides the window. */
+/** The clear space beside the panel in its window, and half the arrow's width, in points, as in the styles. */
+const MARGIN = 24;
+const ARROW_HALF = 15;
+/** The popover's closed look; opening plays from it and closing plays back to it. The Rust side waits 150 ms before it hides the window. */
 const CLOSED: Keyframe[] = [{ opacity: 0, transform: "translateY(-8px) scale(0.97)" }, { opacity: 1, transform: "none" }];
 const OPEN_MS = 160;
 const CLOSE_MS = 110;
@@ -92,7 +96,7 @@ export async function live(reading: Live): Promise<void> {
   sparkline(byId("pop-chart"), await call<Chart>("live_chart"), CHART_HEIGHT);
 }
 
-/** Wires the period switch, the speed limit switch, the buttons, the Escape key and the open and close animation; `reload` refetches the history. */
+/** Wires the period switch, the speed limit switch, the buttons, the Escape key, the arrow's place and the open and close animation; `reload` refetches the history. */
 export function init(reload: () => void): void {
   choiceGroup("pop-period", period, (value) => {
     period = value;
@@ -112,12 +116,20 @@ export function init(reload: () => void): void {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") act("hide_popover", {});
   });
-  const panel = byId("page-popover");
   let fade: Animation | undefined;
-  onPopoverShown((shown) => {
+  let turn = 0;
+  onPopoverShown(async (shown) => {
+    const mine = ++turn;
+    if (shown) {
+      const arrow = await call<number>("popover_arrow");
+      // The popover was closed again while the answer was on its way.
+      if (mine !== turn) return;
+      byId("pop-arrow").style.left = `${MARGIN + arrow - ARROW_HALF}px`;
+      document.body.style.transformOrigin = `${MARGIN + arrow}px 0`;
+    }
     fade?.cancel();
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    fade = panel.animate(CLOSED, {
+    fade = document.body.animate(CLOSED, {
       duration: still ? 0 : shown ? OPEN_MS : CLOSE_MS,
       easing: "ease-out",
       direction: shown ? "normal" : "reverse",

@@ -9,8 +9,8 @@ use bandwise_core::{Store, date_key, format_bytes};
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 
 use crate::appkit::PointerScreen;
@@ -25,6 +25,12 @@ pub const LABEL: &str = "popover";
 const WIDTH: f64 = 360.0;
 /// Clear space around the panel inside the window, where the interface draws the panel's shadow.
 const MARGIN: f64 = 24.0;
+/// The height of the arrow that points at the menu bar item, drawn in clear space above the panel.
+const ARROW: f64 = 11.0;
+/// The nearest the arrow's centre comes to the panel's left or right edge.
+const ARROW_INSET: f64 = 28.0;
+/// The nearest the panel comes to a screen's left or right edge.
+const EDGE: f64 = 12.0;
 const START_HEIGHT: f64 = 480.0;
 const MAX_HEIGHT: f64 = 900.0;
 /// A click on the menu bar item while the popover is open first takes its focus away, which closes
@@ -108,9 +114,13 @@ pub fn load(
 #[derive(Default)]
 pub struct Hidden(Mutex<Option<Instant>>);
 
+/// Where the arrow was put when the popover last opened; see `arrow`.
+struct Arrow(Mutex<f64>);
+
 /// Makes the popover's window, hidden until the menu bar item is clicked.
 pub fn build(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     app.manage(Hidden::default());
+    app.manage(Arrow(Mutex::new(WIDTH / 2.0)));
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?popover=1".into()))
         .title("Bandwise")
         .inner_size(WIDTH + 2.0 * MARGIN, START_HEIGHT)
@@ -126,34 +136,27 @@ pub fn build(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
-/// Where the window's top left goes for a menu bar item at `item` on a screen spanning
-/// `screen_left..screen_right`, all in physical pixels: the panel's left edge under the item's, moved
-/// left as far as needed to stay on the screen.
-fn origin(item: &PhysicalRect, screen_left: f64, screen_right: f64, scale: f64) -> (f64, f64) {
-    let margin = MARGIN * scale;
-    let panel = WIDTH * scale;
-    let left = item
-        .x
-        .min(screen_right - panel - margin / 2.0)
-        .max(screen_left);
-    (left - margin, item.y + item.height)
+/// Where the window's left edge goes and where the arrow's centre sits in the panel, for a menu bar
+/// item centred at `centre` on a screen spanning `screen_left..screen_right`, all in points: the
+/// panel is centred under the item and moved as far as needed to stay on the screen.
+fn layout(centre: f64, screen_left: f64, screen_right: f64) -> (f64, f64) {
+    let panel_left = (centre - WIDTH / 2.0)
+        .min(screen_right - WIDTH - EDGE)
+        .max(screen_left + EDGE);
+    let arrow = (centre - panel_left).clamp(ARROW_INSET, WIDTH - ARROW_INSET);
+    (panel_left - MARGIN, arrow)
 }
 
-/// The item's left edge in points on the clicked screen: the reported one when the pointer is inside
-/// it, otherwise the panel is centred on the pointer.
-fn item_left(reported_x: f64, reported_width: f64, screen: &PointerScreen) -> f64 {
+/// The item's centre in points on the screen: the reported item's when `pointer_x` is inside it,
+/// otherwise the pointer itself.
+fn item_centre(reported_x: f64, reported_width: f64, screen: &PointerScreen) -> f64 {
     let left = reported_x / screen.scale;
-    if (left..=left + reported_width / screen.scale).contains(&screen.pointer_x) {
-        left
+    let width = reported_width / screen.scale;
+    if (left..=left + width).contains(&screen.pointer_x) {
+        left + width / 2.0
     } else {
-        screen.pointer_x - WIDTH / 2.0
+        screen.pointer_x
     }
-}
-
-struct PhysicalRect {
-    x: f64,
-    y: f64,
-    height: f64,
 }
 
 /// Shows the popover under the menu bar item at `item`, or hides it when it is showing.
@@ -168,39 +171,66 @@ pub fn toggle(app: &AppHandle, item: Rect) {
         hide(app);
         return;
     }
+    // The reported rectangle belongs to one screen's copy of the item, in that screen's pixels, so the
+    // screen that was clicked comes from the pointer.
+    open(app, &window, item, crate::appkit::pointer_screen());
+}
+
+/// Shows the popover under the menu bar item at `item` when nothing was clicked, as when the app
+/// is opened.
+pub fn show(app: &AppHandle, item: Rect) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        return;
+    }
+    let left = item.position.to_physical::<f64>(1.0).x;
+    let width = item.size.to_physical::<f64>(1.0).width;
+    open(app, &window, item, crate::appkit::item_screen(left, width));
+}
+
+/// Places the window under the item on `screen`, laid out in points, and shows it. Without a screen
+/// the item's own rectangle and its monitor are used.
+fn open(app: &AppHandle, window: &WebviewWindow, item: Rect, screen: Option<PointerScreen>) {
     let position = item.position.to_physical::<f64>(1.0);
     let size = item.size.to_physical::<f64>(1.0);
-    let item = PhysicalRect {
-        x: position.x,
-        y: position.y,
-        height: size.height,
-    };
-    // The reported rectangle belongs to one screen's copy of the item, in that screen's pixels, so the
-    // screen that was clicked comes from the pointer and is laid out in points.
-    if let Some(screen) = crate::appkit::pointer_screen() {
-        let item = PhysicalRect {
-            x: item_left(item.x, size.width, &screen),
-            y: 0.0,
-            height: screen.menu_bar_bottom,
-        };
-        let (x, y) = origin(&item, screen.left, screen.right, 1.0);
-        let _ = window.set_position(LogicalPosition::new(x, y));
-    } else {
-        let monitor = app.monitor_from_point(item.x, item.y).ok().flatten();
-        let (scale, screen_left, screen_right) = monitor.map_or((1.0, 0.0, f64::MAX), |monitor| {
-            let left = f64::from(monitor.position().x);
+    let (centre, left, right, menu_bar_bottom) = match screen {
+        Some(screen) => (
+            item_centre(position.x, size.width, &screen),
+            screen.left,
+            screen.right,
+            screen.menu_bar_bottom,
+        ),
+        None => {
+            let monitor = app
+                .monitor_from_point(position.x, position.y)
+                .ok()
+                .flatten();
+            let (scale, left, right) = monitor.map_or((1.0, 0.0, f64::MAX), |monitor| {
+                let scale = monitor.scale_factor();
+                let left = f64::from(monitor.position().x) / scale;
+                (scale, left, left + f64::from(monitor.size().width) / scale)
+            });
             (
-                monitor.scale_factor(),
+                (position.x + size.width / 2.0) / scale,
                 left,
-                left + f64::from(monitor.size().width),
+                right,
+                (position.y + size.height) / scale,
             )
-        });
-        let (x, y) = origin(&item, screen_left, screen_right, scale);
-        let _ = window.set_position(PhysicalPosition::new(x, y));
-    }
+        }
+    };
+    let (x, arrow) = layout(centre, left, right);
+    *lock(&app.state::<Arrow>().0) = arrow;
+    let _ = window.set_position(LogicalPosition::new(x, menu_bar_bottom));
     let _ = window.show();
     let _ = window.set_focus();
     let _ = app.emit_to(LABEL, SHOWN_EVENT, true);
+}
+
+/// Where the arrow's centre is in the panel, in points from the panel's left edge.
+pub fn arrow(app: &AppHandle) -> f64 {
+    *lock(&app.state::<Arrow>().0)
 }
 
 /// Whether a close that began at `closed` is still fading out, or so recent that the click which
@@ -237,7 +267,7 @@ pub fn set_height(app: &AppHandle, height: f64) {
     if let Some(window) = app.get_webview_window(LABEL)
         && height.is_finite()
     {
-        let height = height.clamp(1.0, MAX_HEIGHT) + MARGIN;
+        let height = ARROW + height.clamp(1.0, MAX_HEIGHT) + MARGIN;
         let _ = window.set_size(LogicalSize::new(WIDTH + 2.0 * MARGIN, height));
     }
 }
@@ -255,11 +285,8 @@ mod tests {
             scale: 2.0,
             pointer_x,
         };
-        assert_eq!(item_left(3200.0, 300.0, &screen(1650.0)), 1600.0);
-        assert_eq!(
-            item_left(3200.0, 300.0, &screen(2500.0)),
-            2500.0 - WIDTH / 2.0
-        );
+        assert_eq!(item_centre(3200.0, 300.0, &screen(1650.0)), 1675.0);
+        assert_eq!(item_centre(3200.0, 300.0, &screen(2500.0)), 2500.0);
     }
 
     #[test]
@@ -272,17 +299,14 @@ mod tests {
 
     #[test]
     fn the_panel_opens_under_the_item_and_stays_on_screen() {
-        let item = |x| PhysicalRect {
-            x,
-            y: 0.0,
-            height: 48.0,
-        };
-        // 2x screen 3000 px wide: the panel is 720 px and the margin 48 px.
-        assert_eq!(origin(&item(1000.0), 0.0, 3000.0, 2.0), (952.0, 48.0));
-        assert_eq!(origin(&item(2900.0), 0.0, 3000.0, 2.0), (2208.0, 48.0));
+        // Centred under the item, with the arrow in the middle of the 360-point panel.
+        assert_eq!(layout(1000.0, 0.0, 1440.0), (796.0, 180.0));
+        // Near the right edge the panel stops 12 points short and the arrow follows the item.
+        assert_eq!(layout(1380.0, 0.0, 1440.0), (1044.0, 312.0));
+        assert_eq!(layout(1436.0, 0.0, 1440.0), (1044.0, 332.0));
         // A second screen to the left of the main one.
-        assert_eq!(origin(&item(-1900.0), -1920.0, 0.0, 1.0), (-1924.0, 48.0));
-        assert_eq!(origin(&item(-100.0), -1920.0, 0.0, 1.0), (-396.0, 48.0));
+        assert_eq!(layout(-1900.0, -1920.0, 0.0), (-1932.0, 28.0));
+        assert_eq!(layout(-525.0, -1920.0, 0.0), (-729.0, 180.0));
     }
 
     #[test]

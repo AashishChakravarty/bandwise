@@ -49,6 +49,12 @@ const TRAY_ID: &str = "main";
 const LOGIN_ARGUMENT: &str = "--login";
 #[cfg(target_os = "macos")]
 const SCAN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(300);
+/// macOS places a new menu bar item a moment after launch; its place is asked for this often, this
+/// many times.
+#[cfg(target_os = "macos")]
+const ITEM_PLACED_WAIT: std::time::Duration = std::time::Duration::from_millis(100);
+#[cfg(target_os = "macos")]
+const ITEM_PLACED_TRIES: u32 = 50;
 
 /// Locks a mutex, carrying on with the data if another thread panicked while holding it.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -384,6 +390,27 @@ fn popover_height(app: AppHandle, height: f64) {
     let _ = (app, height);
 }
 
+/// Where the arrow that points at the menu bar item sits in the popover's panel, in points from the
+/// panel's left edge.
+#[tauri::command(async)]
+fn popover_arrow(app: AppHandle) -> f64 {
+    #[cfg(target_os = "macos")]
+    {
+        popover::arrow(&app)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        0.0
+    }
+}
+
+/// The app's version, such as `1.0.0`.
+#[tauri::command(async)]
+fn version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
 /// Closes the popover.
 #[tauri::command(async)]
 fn hide_popover(app: AppHandle) {
@@ -677,6 +704,40 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+/// Shows the popover under the menu bar item without a click, once macOS has placed the item.
+#[cfg(target_os = "macos")]
+fn show_popover(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for _ in 0..ITEM_PLACED_TRIES {
+            let placed = app
+                .tray_by_id(TRAY_ID)
+                .and_then(|tray| tray.rect().ok().flatten())
+                .filter(|item| item.size.to_physical::<f64>(1.0).height > 0.0);
+            if let Some(item) = placed {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || popover::show(&handle, item));
+                return;
+            }
+            std::thread::sleep(ITEM_PLACED_WAIT);
+        }
+    });
+}
+
+/// Brings the dashboard forward when it is open, and otherwise shows the popover: what opening the
+/// app does while it is already running.
+#[cfg(target_os = "macos")]
+fn reopen(app: &AppHandle) {
+    let dashboard_open = app.get_webview_window("main").is_some_and(|window| {
+        window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false)
+    });
+    if dashboard_open {
+        show_main_window(app);
+    } else {
+        show_popover(app);
+    }
+}
+
 /// Adds the menu bar item; a click opens or closes the popover under it.
 #[cfg(target_os = "macos")]
 fn build_tray(app: &AppHandle) -> tauri::Result<tauri::tray::TrayIcon> {
@@ -702,12 +763,13 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     app.manage(state.clone());
     #[cfg(target_os = "macos")]
     {
-        // A menu bar app: no Dock icon, and no window when it starts at login.
+        // A menu bar app: no Dock icon. Opening it shows the popover, which leads to the dashboard;
+        // a start at login shows nothing.
         app.set_activation_policy(tauri::ActivationPolicy::Accessory)?;
         build_tray(app)?;
         popover::build(app)?;
         if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
-            show_main_window(app);
+            show_popover(app);
         }
         let watcher = state.clone();
         costly::watch(move |reason| watcher.set_costly(reason));
@@ -746,6 +808,8 @@ pub fn run() {
             overview,
             popover,
             popover_height,
+            popover_arrow,
+            version,
             hide_popover,
             open_dashboard,
             quit,
@@ -796,7 +860,7 @@ pub fn run() {
                 }
             }
             #[cfg(target_os = "macos")]
-            RunEvent::Reopen { .. } => show_main_window(app),
+            RunEvent::Reopen { .. } => reopen(app),
             _ => {}
         }),
         Err(error) => {

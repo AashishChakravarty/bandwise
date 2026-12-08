@@ -78,6 +78,6 @@ for entry in overview apps apps/Dropbox activity devices "devices&blocked=1" spe
   done
 done
 # The menu bar popover, in a frame the size of its window.
-shoot popover 408,714 "&popover=1"
-shoot popover-costly 408,878 "&popover=1&costly=1"
+shoot popover 408,725 "&popover=1"
+shoot popover-costly 408,889 "&popover=1&costly=1"
 ls "$out"

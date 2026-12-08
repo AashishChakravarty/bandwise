@@ -84,7 +84,8 @@ body.phone .mac-only {
   display: none !important;
 }
 
-#page-popover {
+#page-popover,
+#pop-arrow {
   display: none;
 }
 

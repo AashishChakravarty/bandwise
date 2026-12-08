@@ -113,6 +113,10 @@ async function startPopover(): Promise<void> {
 async function start(): Promise<void> {
   await connect();
   drawSymbols();
+  call<string>("version").then(
+    (version) => document.querySelectorAll(".version").forEach((target) => (target.textContent = version)),
+    () => {},
+  );
   if (POPOVER) return startPopover();
   await checkDevice();
   const reload = () => refresh(true);

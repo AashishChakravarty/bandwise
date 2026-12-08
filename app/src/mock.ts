@@ -424,6 +424,8 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   overview: () => overview,
   popover: () => popover,
   popover_height: () => null,
+  popover_arrow: () => 180,
+  version: () => "1.0.0",
   hide_popover: () => null,
   open_dashboard: () => null,
   quit: () => null,

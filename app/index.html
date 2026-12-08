@@ -43,6 +43,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" /></svg>
         Settings
       </a>
+      <p class="version-line mac-only">Version <span class="version"></span></p>
     </nav>
 
     <main>
@@ -390,8 +391,8 @@
             <label class="field">
               <span>Speed unit</span>
               <span class="popup"><select id="speed-unit">
-                <option value="bits">Megabits per second (Mbps)</option>
                 <option value="bytes">Megabytes per second (MB/s)</option>
+                <option value="bits">Megabits per second (Mbps)</option>
               </select></span>
             </label>
             </div>
@@ -499,12 +500,17 @@
             <span class="phone-only">An app over its budget is marked on the Apps page; budgets don't block the app.</span>
           </p>
         </section>
+        <p class="secondary phone-only">Bandwise <span class="version"></span></p>
       </section>
     </main>
 
+    <svg id="pop-arrow" viewBox="0 0 30 11" aria-hidden="true">
+      <path class="fill" d="M0 10.75C4 10.75 7 9.2 9.6 6.2L12.4 2.9C13.4 1.7 14.2 1.25 15 1.25C15.8 1.25 16.6 1.7 17.6 2.9L20.4 6.2C23 9.2 26 10.75 30 10.75V11.5H0ZM0 10.5H30V11.5H0Z" />
+      <path class="edge" d="M0 10.75C4 10.75 7 9.2 9.6 6.2L12.4 2.9C13.4 1.7 14.2 1.25 15 1.25C15.8 1.25 16.6 1.7 17.6 2.9L20.4 6.2C23 9.2 26 10.75 30 10.75" />
+    </svg>
     <section id="page-popover" aria-label="Bandwise" hidden>
       <header class="pop-part pop-head">
-        <b>Bandwise</b>
+        <b>Bandwise <span class="caption version"></span></b>
         <div class="buttons">
           <button type="button" id="pop-open"><i class="symbol" data-symbol="macwindow"></i>Dashboard</button>
           <button type="button" id="pop-settings" title="Settings" aria-label="Settings"><i class="symbol" data-symbol="gearshape"></i></button>

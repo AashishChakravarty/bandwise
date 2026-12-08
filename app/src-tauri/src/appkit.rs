@@ -240,7 +240,8 @@ pub fn menu_bar_image(label: &MenuBarLabel, costly: bool) -> Option<(Vec<u8>, u3
     Some((rgba, width as u32, height as u32))
 }
 
-/// The screen the mouse pointer is on, in points measured from the top left of the main screen.
+/// A screen and a point of its menu bar, in points measured from the top left of the main screen.
+/// The point is where the mouse pointer is, or the middle of a menu bar item that was not clicked.
 pub struct PointerScreen {
     pub left: f64,
     pub right: f64,
@@ -249,23 +250,43 @@ pub struct PointerScreen {
     pub pointer_x: f64,
 }
 
-/// The screen under the mouse pointer, or `None` off the main thread or between screens.
-pub fn pointer_screen() -> Option<PointerScreen> {
+/// The first screen `point_on` gives a point for, from the screen's frame and scale; `None` off the
+/// main thread.
+fn screen_with(point_on: impl Fn(NSRect, f64) -> Option<f64>) -> Option<PointerScreen> {
     let screens = NSScreen::screens(MainThreadMarker::new()?);
     let main_height = screens.firstObject()?.frame().size.height;
-    let pointer = NSEvent::mouseLocation();
     screens.iter().find_map(|screen| {
         let frame = screen.frame();
-        let inside = (frame.origin.x..=frame.origin.x + frame.size.width).contains(&pointer.x)
-            && (frame.origin.y..=frame.origin.y + frame.size.height).contains(&pointer.y);
+        let scale = screen.backingScaleFactor();
         let visible = screen.visibleFrame();
-        inside.then(|| PointerScreen {
+        point_on(frame, scale).map(|pointer_x| PointerScreen {
             left: frame.origin.x,
             right: frame.origin.x + frame.size.width,
             menu_bar_bottom: main_height - (visible.origin.y + visible.size.height),
-            scale: screen.backingScaleFactor(),
-            pointer_x: pointer.x,
+            scale,
+            pointer_x,
         })
+    })
+}
+
+/// The screen under the mouse pointer, or `None` off the main thread or between screens.
+pub fn pointer_screen() -> Option<PointerScreen> {
+    let pointer = NSEvent::mouseLocation();
+    screen_with(|frame, _| {
+        let inside = (frame.origin.x..=frame.origin.x + frame.size.width).contains(&pointer.x)
+            && (frame.origin.y..=frame.origin.y + frame.size.height).contains(&pointer.y);
+        inside.then_some(pointer.x)
+    })
+}
+
+/// The screen a menu bar item is on, with the item's middle as the point. `reported_x` and
+/// `reported_width` are the item's left edge and width in that screen's pixels.
+pub fn item_screen(reported_x: f64, reported_width: f64) -> Option<PointerScreen> {
+    screen_with(|frame, scale| {
+        let middle = (reported_x + reported_width / 2.0) / scale;
+        (frame.origin.x..frame.origin.x + frame.size.width)
+            .contains(&middle)
+            .then_some(middle)
     })
 }
 

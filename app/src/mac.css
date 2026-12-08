@@ -84,6 +84,13 @@
       border-radius: 6px;
     }
 
+    .version-line {
+      margin: auto 8px 0;
+      color: var(--tertiary);
+      font-size: 10px;
+      line-height: 13px;
+    }
+
     nav a[aria-current] {
       background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 12%));
       font-weight: 400;
@@ -943,12 +950,31 @@ body.popover {
     display: none;
   }
 
+  #pop-arrow {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 189px;
+    width: 30px;
+    height: 11px;
+    overflow: visible;
+  }
+
+  #pop-arrow .fill {
+    fill: var(--page);
+  }
+
+  #pop-arrow .edge {
+    fill: none;
+    stroke: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 22%));
+    stroke-width: 0.5;
+  }
+
   #page-popover {
     display: block;
     width: 360px;
-    margin: 0 24px 24px;
+    margin: 11px 24px 24px;
     overflow: hidden;
-    transform-origin: top;
     border-radius: 12px;
     background: var(--page);
     box-shadow:
@@ -975,6 +1001,10 @@ body.popover {
 
   .pop-head b {
     font-weight: 600;
+  }
+
+  .pop-head .version {
+    margin-left: 4px;
   }
 
   .caption {
