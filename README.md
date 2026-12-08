@@ -1,5 +1,7 @@
 # Bandwise
 
+[![CI](https://github.com/AashishChakravarty/bandwise/actions/workflows/ci.yml/badge.svg)](https://github.com/AashishChakravarty/bandwise/actions/workflows/ci.yml)
+
 See where your internet goes. Bandwise is a free, open-source app that shows your live download and upload
 speed and records how much data each app uses, hour by hour, with charts and plain-language insights.
 

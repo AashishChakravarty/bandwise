@@ -233,7 +233,9 @@ impl Runner {
 mod tests {
     use super::*;
     use chrono::FixedOffset;
+    #[cfg(unix)]
     use std::sync::Arc;
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
     #[test]
@@ -298,6 +300,7 @@ mod tests {
         remove();
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_runner_parses_a_result_and_reports_a_failed_run() {
         let runner = Runner::default();
@@ -320,6 +323,7 @@ mod tests {
         assert!(test.down_bps > 0.0 && test.up_bps > 0.0, "{test:?}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn one_test_at_a_time_and_stop_ends_it() {
         let runner = Arc::new(Runner::default());
