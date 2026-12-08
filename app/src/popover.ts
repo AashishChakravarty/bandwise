@@ -17,8 +17,12 @@ const PERIODS = ["today", "week", "month"];
 /** The clear space beside the panel in its window, and half the arrow's width, in points, as in the styles. */
 const MARGIN = 24;
 const ARROW_HALF = 15;
-/** The popover's closed look; opening plays from it and closing plays back to it. The Rust side waits 150 ms before it hides the window. */
-const CLOSED: Keyframe[] = [{ opacity: 0, transform: "translateY(-8px) scale(0.97)" }, { opacity: 1, transform: "none" }];
+/**
+ * The popover's closed look; opening plays from it and closing plays back to it. It only shrinks
+ * towards the arrow's tip, at the window's top edge, so the arrow is never cut off. The Rust side
+ * waits 150 ms before it hides the window.
+ */
+const CLOSED: Keyframe[] = [{ opacity: 0, transform: "scale(0.95)" }, { opacity: 1, transform: "none" }];
 const OPEN_MS = 160;
 const CLOSE_MS = 110;
 

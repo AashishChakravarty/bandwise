@@ -936,7 +936,10 @@ body.popover {
   --control: light-dark(#ffffff, rgb(255 255 255 / 15%));
   --control-edge: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 6%));
   display: block;
+  /* The arrow is placed against the body, which starts at the window's top with or without a transform. */
+  position: relative;
   min-height: 0;
+  padding-top: 11px;
   font: 13px/16px system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: none;
@@ -973,7 +976,7 @@ body.popover {
   #page-popover {
     display: block;
     width: 360px;
-    margin: 11px 24px 24px;
+    margin: 0 24px 24px;
     overflow: hidden;
     border-radius: 12px;
     background: var(--page);
