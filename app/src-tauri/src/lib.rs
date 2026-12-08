@@ -22,6 +22,8 @@ mod settings;
 mod speed_test;
 #[cfg(target_os = "macos")]
 mod system;
+#[cfg(desktop)]
+mod updates;
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -492,6 +494,31 @@ fn show_dashboard(app: &AppHandle, section: Option<String>) {
     show_main_window(app);
 }
 
+/// The newer version of the app on offer, if there is one.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
+    #[cfg(desktop)]
+    {
+        updates::available(&app).await
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Ok(None)
+    }
+}
+
+/// Installs the newer version and restarts into it.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    #[cfg(desktop)]
+    if updates::install(&app).await?.is_some() {
+        app.restart();
+    }
+    let _ = app;
+    Ok(())
+}
+
 /// Quits the app.
 #[tauri::command(async)]
 fn quit(app: AppHandle) {
@@ -912,6 +939,11 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     state.update_menu_bar();
     #[cfg(desktop)]
     state.show_appearance();
+    // A debug build is not what the releases replace.
+    #[cfg(desktop)]
+    if !cfg!(debug_assertions) {
+        updates::watch(app.clone(), state.clone());
+    }
 
     let shared = state.clone();
     let sampler = Sampler::start(state, move |reading: Reading| shared.publish(reading));
@@ -930,6 +962,8 @@ pub fn run() {
     }));
     let builder = builder.plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_autostart::init(
         tauri_plugin_autostart::MacosLauncher::LaunchAgent,
         Some(vec![LOGIN_ARGUMENT]),
@@ -945,6 +979,8 @@ pub fn run() {
             version,
             hide_popover,
             open_dashboard,
+            check_update,
+            install_update,
             quit,
             picture,
             live_chart,

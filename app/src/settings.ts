@@ -1,6 +1,6 @@
 /**
  * The Settings screen: menu bar style, speed unit, usage alert limits in GB or MB, the speed limit,
- * device scanning, the light or dark look, opening at login and the list of app budgets.
+ * device scanning, the light or dark look, opening at login, updates and the list of app budgets.
  */
 import { act, call, type Choices, type Settings } from "./api";
 import { byId, changed, element, setRows } from "./dom";
@@ -24,6 +24,7 @@ function render(settings: Settings): void {
   input("throttle-on").checked = settings.throttle_on;
   input("open-at-login").checked = settings.open_at_login;
   input("scan-devices").checked = settings.choices.scan_devices;
+  input("auto-update").checked = settings.choices.auto_update;
   input("throttle-down").disabled = settings.throttle_on;
   input("throttle-up").disabled = settings.throttle_on;
   if (changed(byId("settings-form"), settings.choices)) {
@@ -84,6 +85,7 @@ async function save(): Promise<void> {
     daily_limit_unit: limitUnit("daily-limit").value,
     monthly_limit_unit: limitUnit("monthly-limit").value,
     appearance: appearance().value,
+    auto_update: input("auto-update").checked,
     scan_devices: input("scan-devices").checked,
     throttle_down_mbps: down,
     throttle_up_mbps: up,
@@ -106,6 +108,33 @@ async function change(event: Event): Promise<void> {
   reloadScreen();
 }
 
+/** Asks for a newer version. Once one is found, the next press installs it and restarts the app. */
+async function checkUpdate(button: HTMLButtonElement): Promise<void> {
+  const status = byId("update-status");
+  const show = (text: string, detail = "") => {
+    status.textContent = ` · ${text}`;
+    status.title = detail;
+  };
+  button.disabled = true;
+  try {
+    if (button.dataset.version) {
+      show("Installing…");
+      await call("install_update");
+    } else {
+      show("Checking…");
+      const version = await call<string | null>("check_update");
+      show(version ? `${version} is available` : "Up to date");
+      if (version) {
+        button.dataset.version = version;
+        button.textContent = "Install and restart";
+      }
+    }
+  } catch (error) {
+    show(button.dataset.version ? "Could not install" : "Could not check", String(error));
+  }
+  button.disabled = false;
+}
+
 /** Fetches the settings; the returned function shows them. */
 export async function load(): Promise<() => void> {
   const settings = await call<Settings>("settings");
@@ -118,4 +147,6 @@ export function init(reload: () => void): void {
   const form = byId("settings-form");
   form.addEventListener("change", change);
   form.addEventListener("submit", (event) => event.preventDefault());
+  const check = byId<HTMLButtonElement>("check-update");
+  check.addEventListener("click", () => checkUpdate(check));
 }

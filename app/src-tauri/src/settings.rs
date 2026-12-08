@@ -57,6 +57,8 @@ pub struct Settings {
     pub daily_limit_unit: LimitUnit,
     pub monthly_limit_unit: LimitUnit,
     pub appearance: Appearance,
+    /// Install newer versions as they come out, without being asked.
+    pub auto_update: bool,
     /// The day (`yyyy-MM-dd`) the daily alert was last sent for.
     pub daily_alerted: String,
     /// The month (`yyyy-MM`) the monthly alert was last sent for.
@@ -81,6 +83,7 @@ impl Default for Settings {
             daily_limit_unit: LimitUnit::default(),
             monthly_limit_unit: LimitUnit::default(),
             appearance: Appearance::default(),
+            auto_update: true,
             daily_alerted: String::new(),
             monthly_alerted: String::new(),
             scan_devices: true,
@@ -102,6 +105,7 @@ pub struct Choices {
     pub daily_limit_unit: LimitUnit,
     pub monthly_limit_unit: LimitUnit,
     pub appearance: Appearance,
+    pub auto_update: bool,
     pub scan_devices: bool,
     pub throttle_down_mbps: u32,
     pub throttle_up_mbps: u32,
@@ -163,6 +167,7 @@ impl Settings {
             daily_limit_unit: self.daily_limit_unit,
             monthly_limit_unit: self.monthly_limit_unit,
             appearance: self.appearance,
+            auto_update: self.auto_update,
             scan_devices: self.scan_devices,
             throttle_down_mbps: self.throttle_down_mbps,
             throttle_up_mbps: self.throttle_up_mbps,
@@ -195,6 +200,7 @@ impl Settings {
         self.daily_limit_unit = choices.daily_limit_unit;
         self.monthly_limit_unit = choices.monthly_limit_unit;
         self.appearance = choices.appearance;
+        self.auto_update = choices.auto_update;
         self.scan_devices = choices.scan_devices;
         (self.throttle_down_mbps, self.throttle_up_mbps) = caps;
         Ok(())
@@ -310,6 +316,7 @@ mod tests {
             daily_limit_unit: LimitUnit::Mb,
             monthly_limit_unit: LimitUnit::Gb,
             appearance: Appearance::Light,
+            auto_update: false,
             scan_devices: false,
             throttle_down_mbps: 10,
             throttle_up_mbps: 5,
@@ -366,7 +373,7 @@ mod tests {
     #[test]
     fn unknown_styles_are_refused() {
         let bad = r#"{"menu_bar_style":"huge","speed_in_bits":true,"daily_limit_gb":0,"monthly_limit_gb":0,
-            "daily_limit_unit":"mb","monthly_limit_unit":"gb","appearance":"dark",
+            "daily_limit_unit":"mb","monthly_limit_unit":"gb","appearance":"dark","auto_update":true,
             "scan_devices":true,"throttle_down_mbps":10,"throttle_up_mbps":5}"#;
         assert!(serde_json::from_str::<Choices>(bad).is_err());
         let good = bad.replace("huge", "icon");
@@ -388,6 +395,18 @@ mod tests {
         settings.apply(choices(0.0, 0.0)).expect("valid");
         assert_eq!(settings.appearance, Appearance::Light);
         assert_eq!(settings.choices().appearance, Appearance::Light);
+    }
+
+    #[test]
+    fn updates_install_themselves_until_that_is_turned_off() {
+        assert!(Settings::default().auto_update);
+        let older_file: Settings =
+            serde_json::from_str(r#"{"speed_in_bits":true}"#).expect("valid");
+        assert!(older_file.auto_update);
+
+        let mut settings = Settings::default();
+        settings.apply(choices(0.0, 0.0)).expect("valid");
+        assert!(!settings.auto_update);
     }
 
     #[test]

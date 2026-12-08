@@ -33,6 +33,8 @@ both platforms.
   today, your busiest hour and apps uploading more than they download.
 - **Usage alerts**: a notification when a daily or monthly limit is passed.
 - **Light or dark**, or whatever the system uses.
+- **Updates itself** from this project's releases, or only when you ask, as you prefer. Every update is
+  signed, and the app installs nothing that fails the check.
 
 On a Mac only, for now:
 

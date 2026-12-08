@@ -25,6 +25,14 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   the Rust target `x86_64-pc-windows-msvc`, `cargo-xwin`, and Homebrew's `llvm`, `lld` and `makensis`.
   `cargo xwin check` and `cargo xwin clippy` with `-p bandwise --target x86_64-pc-windows-msvc` check the
   Windows code. A Mac cannot run the result: Windows changes are tested by a person on a Windows PC.
+- Releases: push a tag such as `v1.1.0` that matches the version in `app/src-tauri/tauri.conf.json`.
+  `.github/workflows/release.yml` builds the Mac app and the Windows installer, signs the update files
+  and attaches them, with `latest.json`, to a draft GitHub Release; publishing the draft is what makes
+  installed copies see the update. The same build by hand:
+  `TAURI_SIGNING_PRIVATE_KEY="$(cat <key file>)" npx tauri build --config src-tauri/tauri.release.conf.json`.
+  The private signing key lives outside the repository and in the repository's Actions secrets
+  (`TAURI_SIGNING_PRIVATE_KEY`); only its public half is in `tauri.conf.json`. Never commit the key: a
+  copy of it lets anyone publish updates the app will accept, and losing it strands installed copies.
 - `cargo test -p bandwise -- --ignored real_speed_test` (uses about 80 MB) and `-- --ignored real_scan`
   (needs Local Network access): live checks of the speed test and the device scan.
 - Data on a Mac: `~/Library/Application Support/Bandwise/usage.sqlite` (schema version in
@@ -42,7 +50,8 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   with AppKit), `sampler.rs` (nettop and interface counters; `windows.rs` on Windows, which copies
   the per-app records Windows keeps and reads the adapters' counters), one module
   per screen (`overview.rs`, `apps.rs`, `activity.rs`, `devices.rs`, `speed_test.rs`, `settings.rs`),
-  `charts.rs`, `alerts.rs`, `database.rs` (which file, and the one-instance claim), and for macOS only
+  `charts.rs`, `alerts.rs`, `updates.rs` (checking for and installing new versions), `database.rs`
+  (which file, and the one-instance claim), and for macOS only
   `system.rs` (route, ARP table, sweep, boot time, osascript), `costly.rs` (Network framework path
   monitor) and `notify.rs` (alerts through the UserNotifications framework: permission asked at launch,
   sound, clicks).
@@ -75,6 +84,8 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
 - The database runs in WAL mode with a 5-second busy timeout, and every write goes through the store's
   `transaction`, which commits or rolls back. Without that, a read by any other connection makes a write
   fail and leaves its transaction open, so samples are silently never saved.
+- Update files are only made by a build that is given `tauri.release.conf.json`; an ordinary build
+  needs no signing key. A debug build never looks for updates on its own.
 - Only one copy may run per database (a lock on `usage.lock` beside it); a second exits at once. The
   debug build has its own database, so it runs beside the installed app.
 - Mac-only settings live in `app/src-tauri/tauri.macos.conf.json` (the window starts hidden) and

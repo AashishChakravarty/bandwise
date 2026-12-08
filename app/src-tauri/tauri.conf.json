@@ -40,5 +40,13 @@
       "signingIdentity": "-",
       "minimumSystemVersion": "12.0"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU0MkYzQ0FCM0JERUYzMDAKUldRQTg5NDdxend2NUcxUlVmcmVnNHZJYmlMM2wyYWtKZGg4QzVGdmNkSkRiR09iekNURXF6c0gK",
+      "endpoints": [
+        "https://github.com/AashishChakravarty/bandwise/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

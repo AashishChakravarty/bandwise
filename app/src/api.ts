@@ -146,6 +146,7 @@ export interface Choices {
   daily_limit_unit: string;
   monthly_limit_unit: string;
   appearance: string;
+  auto_update: boolean;
   scan_devices: boolean;
   throttle_down_mbps: number;
   throttle_up_mbps: number;
