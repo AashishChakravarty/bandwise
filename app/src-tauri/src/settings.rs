@@ -33,6 +33,16 @@ pub enum LimitUnit {
     Mb,
 }
 
+/// The look of the app's windows: the system's, or always light or dark.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// Everything in the settings file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -46,6 +56,7 @@ pub struct Settings {
     pub monthly_limit_gb: f64,
     pub daily_limit_unit: LimitUnit,
     pub monthly_limit_unit: LimitUnit,
+    pub appearance: Appearance,
     /// The day (`yyyy-MM-dd`) the daily alert was last sent for.
     pub daily_alerted: String,
     /// The month (`yyyy-MM`) the monthly alert was last sent for.
@@ -69,6 +80,7 @@ impl Default for Settings {
             monthly_limit_gb: 0.0,
             daily_limit_unit: LimitUnit::default(),
             monthly_limit_unit: LimitUnit::default(),
+            appearance: Appearance::default(),
             daily_alerted: String::new(),
             monthly_alerted: String::new(),
             scan_devices: true,
@@ -89,6 +101,7 @@ pub struct Choices {
     pub monthly_limit_gb: f64,
     pub daily_limit_unit: LimitUnit,
     pub monthly_limit_unit: LimitUnit,
+    pub appearance: Appearance,
     pub scan_devices: bool,
     pub throttle_down_mbps: u32,
     pub throttle_up_mbps: u32,
@@ -149,6 +162,7 @@ impl Settings {
             monthly_limit_gb: self.monthly_limit_gb,
             daily_limit_unit: self.daily_limit_unit,
             monthly_limit_unit: self.monthly_limit_unit,
+            appearance: self.appearance,
             scan_devices: self.scan_devices,
             throttle_down_mbps: self.throttle_down_mbps,
             throttle_up_mbps: self.throttle_up_mbps,
@@ -180,6 +194,7 @@ impl Settings {
         self.monthly_limit_gb = choices.monthly_limit_gb;
         self.daily_limit_unit = choices.daily_limit_unit;
         self.monthly_limit_unit = choices.monthly_limit_unit;
+        self.appearance = choices.appearance;
         self.scan_devices = choices.scan_devices;
         (self.throttle_down_mbps, self.throttle_up_mbps) = caps;
         Ok(())
@@ -294,6 +309,7 @@ mod tests {
             monthly_limit_gb: monthly,
             daily_limit_unit: LimitUnit::Mb,
             monthly_limit_unit: LimitUnit::Gb,
+            appearance: Appearance::Light,
             scan_devices: false,
             throttle_down_mbps: 10,
             throttle_up_mbps: 5,
@@ -350,13 +366,28 @@ mod tests {
     #[test]
     fn unknown_styles_are_refused() {
         let bad = r#"{"menu_bar_style":"huge","speed_in_bits":true,"daily_limit_gb":0,"monthly_limit_gb":0,
-            "daily_limit_unit":"mb","monthly_limit_unit":"gb",
+            "daily_limit_unit":"mb","monthly_limit_unit":"gb","appearance":"dark",
             "scan_devices":true,"throttle_down_mbps":10,"throttle_up_mbps":5}"#;
         assert!(serde_json::from_str::<Choices>(bad).is_err());
         let good = bad.replace("huge", "icon");
         let choices = serde_json::from_str::<Choices>(&good).expect("valid");
         assert_eq!(choices.daily_limit_unit, LimitUnit::Mb);
         assert!(serde_json::from_str::<Choices>(&good.replace("\"mb\"", "\"tb\"")).is_err());
+        assert_eq!(choices.appearance, Appearance::Dark);
+        assert!(serde_json::from_str::<Choices>(&good.replace("dark", "sepia")).is_err());
+    }
+
+    #[test]
+    fn the_appearance_follows_the_system_until_one_is_chosen() {
+        assert_eq!(Settings::default().appearance, Appearance::System);
+        let older_file: Settings =
+            serde_json::from_str(r#"{"speed_in_bits":true}"#).expect("valid");
+        assert_eq!(older_file.appearance, Appearance::System);
+
+        let mut settings = Settings::default();
+        settings.apply(choices(0.0, 0.0)).expect("valid");
+        assert_eq!(settings.appearance, Appearance::Light);
+        assert_eq!(settings.choices().appearance, Appearance::Light);
     }
 
     #[test]

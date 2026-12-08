@@ -417,6 +417,7 @@ const settings: Settings = {
     monthly_limit_gb: 200,
     daily_limit_unit: "gb",
     monthly_limit_unit: "gb",
+    appearance: "system",
     scan_devices: true,
     throttle_down_mbps: 10,
     throttle_up_mbps: 5,

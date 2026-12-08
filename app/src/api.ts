@@ -145,6 +145,7 @@ export interface Choices {
   monthly_limit_gb: number;
   daily_limit_unit: string;
   monthly_limit_unit: string;
+  appearance: string;
   scan_devices: boolean;
   throttle_down_mbps: number;
   throttle_up_mbps: number;

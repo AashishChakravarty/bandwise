@@ -41,6 +41,8 @@ use crate::charts::{Chart, LIVE_SAMPLES, Sample};
 use crate::devices::{Devices, Network};
 use crate::overview::Overview;
 use crate::sampler::{Reading, Sampler};
+#[cfg(desktop)]
+use crate::settings::Appearance;
 use crate::settings::{Choices, Settings};
 use crate::speed_test::{Runner, SpeedTests};
 
@@ -327,6 +329,16 @@ impl AppState {
 
     #[cfg(not(target_os = "macos"))]
     fn update_menu_bar(&self) {}
+
+    /// Gives every window the look chosen in Settings: the system's, light or dark.
+    #[cfg(desktop)]
+    fn show_appearance(&self) {
+        self.app.set_theme(match lock(&self.settings).appearance {
+            Appearance::System => None,
+            Appearance::Light => Some(tauri::Theme::Light),
+            Appearance::Dark => Some(tauri::Theme::Dark),
+        });
+    }
 }
 
 /// The `live` event's payload, sent with every reading.
@@ -724,6 +736,8 @@ fn set_settings(state: State<'_>, choices: Choices) -> Result<(), String> {
     }
     state.revision.fetch_add(1, Ordering::Relaxed);
     state.update_menu_bar();
+    #[cfg(desktop)]
+    state.show_appearance();
     state.check_alerts();
     Ok(())
 }
@@ -827,6 +841,8 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         });
     }
     state.update_menu_bar();
+    #[cfg(desktop)]
+    state.show_appearance();
 
     let shared = state.clone();
     let sampler = Sampler::start(state, move |reading: Reading| shared.publish(reading));

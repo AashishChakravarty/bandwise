@@ -1,6 +1,6 @@
 /**
  * The Settings screen: menu bar style, speed unit, usage alert limits in GB or MB, the speed limit,
- * device scanning, opening at login and the list of app budgets.
+ * device scanning, the light or dark look, opening at login and the list of app budgets.
  */
 import { act, call, type Choices, type Settings } from "./api";
 import { byId, changed, element, setRows } from "./dom";
@@ -15,6 +15,7 @@ const input = (id: string) => byId<HTMLInputElement>(id);
 const style = () => byId<HTMLSelectElement>("menu-style");
 const unit = () => byId<HTMLSelectElement>("speed-unit");
 const limitUnit = (id: string) => byId<HTMLSelectElement>(`${id}-unit`);
+const appearance = () => byId<HTMLSelectElement>("appearance");
 /** How many of a limit's chosen unit make a gigabyte, the unit limits are kept in. */
 const perGigabyte = (id: string) => (limitUnit(id).value === "mb" ? MB_PER_GB : 1);
 
@@ -33,6 +34,7 @@ function render(settings: Settings): void {
     set(unit(), settings.choices.speed_in_bits ? "bits" : "bytes");
     set(limitUnit("daily-limit"), settings.choices.daily_limit_unit);
     set(limitUnit("monthly-limit"), settings.choices.monthly_limit_unit);
+    set(appearance(), settings.choices.appearance);
     set(input("daily-limit"), String(settings.choices.daily_limit_gb * perGigabyte("daily-limit")));
     set(input("monthly-limit"), String(settings.choices.monthly_limit_gb * perGigabyte("monthly-limit")));
     set(input("throttle-down"), String(settings.choices.throttle_down_mbps));
@@ -81,6 +83,7 @@ async function save(): Promise<void> {
     monthly_limit_gb: monthlyLimit,
     daily_limit_unit: limitUnit("daily-limit").value,
     monthly_limit_unit: limitUnit("monthly-limit").value,
+    appearance: appearance().value,
     scan_devices: input("scan-devices").checked,
     throttle_down_mbps: down,
     throttle_up_mbps: up,
