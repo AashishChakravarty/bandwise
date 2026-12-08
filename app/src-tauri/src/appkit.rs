@@ -1,14 +1,14 @@
 //! Pictures drawn with AppKit: the menu bar item's label as a template image, SF Symbols and app
 //! icons as PNG data for the interface.
 
-use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
+use objc2::{AnyThread, MainThreadMarker};
 use objc2_app_kit::{
     NSAttributedStringNSStringDrawing, NSBitmapImageFileType, NSBitmapImageRep,
-    NSCompositingOperation, NSDeviceRGBColorSpace, NSFont, NSFontAttributeName, NSFontWeight,
-    NSFontWeightMedium, NSFontWeightRegular, NSFontWeightSemibold, NSGraphicsContext, NSImage,
-    NSImageSymbolConfiguration, NSWorkspace,
+    NSCompositingOperation, NSDeviceRGBColorSpace, NSEvent, NSFont, NSFontAttributeName,
+    NSFontWeight, NSFontWeightMedium, NSFontWeightRegular, NSFontWeightSemibold, NSGraphicsContext,
+    NSImage, NSImageSymbolConfiguration, NSScreen, NSWorkspace,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
@@ -238,6 +238,35 @@ pub fn menu_bar_image(label: &MenuBarLabel, costly: bool) -> Option<(Vec<u8>, u3
         .copied()
         .collect();
     Some((rgba, width as u32, height as u32))
+}
+
+/// The screen the mouse pointer is on, in points measured from the top left of the main screen.
+pub struct PointerScreen {
+    pub left: f64,
+    pub right: f64,
+    pub menu_bar_bottom: f64,
+    pub scale: f64,
+    pub pointer_x: f64,
+}
+
+/// The screen under the mouse pointer, or `None` off the main thread or between screens.
+pub fn pointer_screen() -> Option<PointerScreen> {
+    let screens = NSScreen::screens(MainThreadMarker::new()?);
+    let main_height = screens.firstObject()?.frame().size.height;
+    let pointer = NSEvent::mouseLocation();
+    screens.iter().find_map(|screen| {
+        let frame = screen.frame();
+        let inside = (frame.origin.x..=frame.origin.x + frame.size.width).contains(&pointer.x)
+            && (frame.origin.y..=frame.origin.y + frame.size.height).contains(&pointer.y);
+        let visible = screen.visibleFrame();
+        inside.then(|| PointerScreen {
+            left: frame.origin.x,
+            right: frame.origin.x + frame.size.width,
+            menu_bar_bottom: main_height - (visible.origin.y + visible.size.height),
+            scale: screen.backingScaleFactor(),
+            pointer_x: pointer.x,
+        })
+    })
 }
 
 #[cfg(test)]

@@ -712,11 +712,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<tauri::tray::TrayIcon> {
             if let TrayIconEvent::Click {
                 button_state: MouseButtonState::Up,
                 rect,
-                position,
                 ..
             } = event
             {
-                popover::toggle(tray.app_handle(), rect, position);
+                popover::toggle(tray.app_handle(), rect);
             }
         })
         .build(app)

@@ -8,10 +8,11 @@ use bandwise_core::{Store, date_key, format_bytes};
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Rect, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder,
 };
 
+use crate::appkit::PointerScreen;
 use crate::apps::Span;
 use crate::charts::{next_day, text};
 use crate::overview::{self, AppRow, LimitUse, TOP_APPS, app_rows};
@@ -133,40 +134,25 @@ fn origin(item: &PhysicalRect, screen_left: f64, screen_right: f64, scale: f64) 
     (left - margin, item.y + item.height)
 }
 
+/// The item's left edge in points on the clicked screen: the reported one when the pointer is inside
+/// it, otherwise the panel is centred on the pointer.
+fn item_left(reported_x: f64, reported_width: f64, screen: &PointerScreen) -> f64 {
+    let left = reported_x / screen.scale;
+    if (left..=left + reported_width / screen.scale).contains(&screen.pointer_x) {
+        left
+    } else {
+        screen.pointer_x - WIDTH / 2.0
+    }
+}
+
 struct PhysicalRect {
     x: f64,
     y: f64,
-    width: f64,
     height: f64,
 }
 
-/// A screen's top-left corner in physical pixels and its scale factor.
-#[derive(Clone, Copy, PartialEq)]
-struct Screen {
-    x: f64,
-    y: f64,
-    scale: f64,
-}
-
-/// The item's rectangle on the screen that was clicked. macOS shows the item on every screen but
-/// reports the rectangle of one copy, so on another screen the item is taken to be centred on the click.
-fn item_on(clicked: Screen, reported: Screen, item: PhysicalRect, click_x: f64) -> PhysicalRect {
-    if clicked == reported {
-        return item;
-    }
-    let ratio = clicked.scale / reported.scale;
-    let width = item.width * ratio;
-    PhysicalRect {
-        x: click_x - width / 2.0,
-        y: clicked.y + (item.y - reported.y) * ratio,
-        width,
-        height: item.height * ratio,
-    }
-}
-
-/// Shows the popover under the menu bar item at `item` on the screen that was clicked at `click`, or
-/// hides it when it is showing.
-pub fn toggle(app: &AppHandle, item: Rect, click: PhysicalPosition<f64>) {
+/// Shows the popover under the menu bar item at `item`, or hides it when it is showing.
+pub fn toggle(app: &AppHandle, item: Rect) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
@@ -189,36 +175,31 @@ pub fn toggle(app: &AppHandle, item: Rect, click: PhysicalPosition<f64>) {
     let item = PhysicalRect {
         x: position.x,
         y: position.y,
-        width: size.width,
         height: size.height,
     };
-    let screen = |monitor: &tauri::Monitor| Screen {
-        x: f64::from(monitor.position().x),
-        y: f64::from(monitor.position().y),
-        scale: monitor.scale_factor(),
-    };
-    let reported = app.monitor_from_point(item.x, item.y).ok().flatten();
-    let monitor = app
-        .monitor_from_point(click.x, click.y)
-        .ok()
-        .flatten()
-        .or_else(|| reported.clone());
-    let item = match (&monitor, &reported) {
-        (Some(clicked), Some(reported)) => {
-            item_on(screen(clicked), screen(reported), item, click.x)
-        }
-        _ => item,
-    };
-    let (scale, screen_left, screen_right) = monitor.map_or((1.0, 0.0, f64::MAX), |monitor| {
-        let left = f64::from(monitor.position().x);
-        (
-            monitor.scale_factor(),
-            left,
-            left + f64::from(monitor.size().width),
-        )
-    });
-    let (x, y) = origin(&item, screen_left, screen_right, scale);
-    let _ = window.set_position(PhysicalPosition::new(x, y));
+    // The reported rectangle belongs to one screen's copy of the item, in that screen's pixels, so the
+    // screen that was clicked comes from the pointer and is laid out in points.
+    if let Some(screen) = crate::appkit::pointer_screen() {
+        let item = PhysicalRect {
+            x: item_left(item.x, size.width, &screen),
+            y: 0.0,
+            height: screen.menu_bar_bottom,
+        };
+        let (x, y) = origin(&item, screen.left, screen.right, 1.0);
+        let _ = window.set_position(LogicalPosition::new(x, y));
+    } else {
+        let monitor = app.monitor_from_point(item.x, item.y).ok().flatten();
+        let (scale, screen_left, screen_right) = monitor.map_or((1.0, 0.0, f64::MAX), |monitor| {
+            let left = f64::from(monitor.position().x);
+            (
+                monitor.scale_factor(),
+                left,
+                left + f64::from(monitor.size().width),
+            )
+        });
+        let (x, y) = origin(&item, screen_left, screen_right, scale);
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
     let _ = window.show();
     let _ = window.set_focus();
 }
@@ -252,31 +233,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_item_moves_to_the_screen_that_was_clicked() {
-        let main = Screen {
-            x: 0.0,
-            y: 0.0,
+    fn the_item_is_found_on_the_screen_that_was_clicked() {
+        let screen = |pointer_x| PointerScreen {
+            left: 1512.0,
+            right: 3432.0,
+            menu_bar_bottom: 25.0,
             scale: 2.0,
+            pointer_x,
         };
-        let second = Screen {
-            x: 3024.0,
-            y: -200.0,
-            scale: 1.0,
-        };
-        let item = || PhysicalRect {
-            x: 2000.0,
-            y: 0.0,
-            width: 300.0,
-            height: 48.0,
-        };
-
-        let same = item_on(main, main, item(), 2100.0);
-        assert_eq!((same.x, same.y, same.height), (2000.0, 0.0, 48.0));
-
-        let moved = item_on(second, main, item(), 4000.0);
+        assert_eq!(item_left(3200.0, 300.0, &screen(1650.0)), 1600.0);
         assert_eq!(
-            (moved.x, moved.y, moved.width, moved.height),
-            (3925.0, -200.0, 150.0, 24.0)
+            item_left(3200.0, 300.0, &screen(2500.0)),
+            2500.0 - WIDTH / 2.0
         );
     }
 
@@ -285,7 +253,6 @@ mod tests {
         let item = |x| PhysicalRect {
             x,
             y: 0.0,
-            width: 300.0,
             height: 48.0,
         };
         // 2x screen 3000 px wide: the panel is 720 px and the margin 48 px.
