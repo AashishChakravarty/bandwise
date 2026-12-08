@@ -1,0 +1,14 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "Bandwise",
+        "width": 1200,
+        "height": 840,
+        "minWidth": 960,
+        "minHeight": 640,
+        "visible": false
+      }
+    ]
+  }
+}

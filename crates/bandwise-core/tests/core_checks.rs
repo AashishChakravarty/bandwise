@@ -420,3 +420,98 @@ fn sync_starts_a_few_hours_before_the_latest_stored_hour() {
     let exact = sync_start(None, &now);
     assert_eq!((exact.minute(), exact.second()), (0, 0));
 }
+
+#[test]
+fn counters_that_appear_vanish_or_restart_add_nothing() {
+    let reading = |adapters: &[(u32, u64, u64)]| -> HashMap<u32, (u64, u64)> {
+        adapters
+            .iter()
+            .map(|&(adapter, rx, tx)| (adapter, (rx, tx)))
+            .collect()
+    };
+    let before = reading(&[(1, 1_000, 100), (2, 50_000, 5_000), (3, 9_000, 900)]);
+    // Adapter 1 grew, 2 was unplugged, 3 restarted from zero and 4 is new with a lifetime of bytes.
+    let now = reading(&[(1, 1_600, 150), (3, 20, 900), (4, 80_000_000, 7_000_000)]);
+    assert_eq!(counter_growth(&before, &now), (600, 50));
+    assert_eq!(counter_growth(&before, &before), (0, 0));
+    assert_eq!(counter_growth(&HashMap::<u32, _>::new(), &now), (0, 0));
+}
+
+#[test]
+fn running_totals_are_read_a_day_apart_then_an_hour_apart() {
+    const HOUR: i64 = 3_600;
+    let now = 1_800_000_000 + 1_234;
+    // Five and a half days back: daily steps until two days are left, then hourly ones, ending now.
+    let times = reading_times(now - 132 * HOUR, now);
+    let steps: Vec<i64> = times.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    assert_eq!(times.first(), Some(&(now - 132 * HOUR)));
+    assert_eq!(times.last(), Some(&now));
+    assert_eq!(steps[..4], [24 * HOUR; 4]);
+    assert_eq!(steps[4..], [HOUR; 36]);
+
+    assert_eq!(
+        reading_times(now - 90 * 60, now),
+        [now - 5_400, now - 1_800, now]
+    );
+    assert_eq!(reading_times(now, now), [now]);
+    assert_eq!(reading_times(now + 5, now), [now + 5]);
+}
+
+#[test]
+fn growth_in_running_totals_becomes_records() {
+    let totals = |apps: &[(&str, i64, i64)]| -> HashMap<String, (i64, i64)> {
+        apps.iter()
+            .map(|&(app, rx, tx)| (app.to_string(), (rx, tx)))
+            .collect()
+    };
+    let times = [1_000, 4_600, 8_200, 9_000];
+    // Chrome grows and is then missing from a reading; Mail appears in the second span.
+    let readings = [
+        totals(&[("Chrome", 100, 10)]),
+        totals(&[("Chrome", 250, 10), ("Mail", 5, 7)]),
+        totals(&[("Mail", 5, 9)]),
+    ];
+    let mut records = records_between(&times, &readings);
+    records.sort_by(|a, b| (a.start, &a.app).cmp(&(b.start, &b.app)));
+    let record = |app: &str, start, end, rx, tx| UsageRecord {
+        app: app.to_string(),
+        start,
+        end,
+        rx,
+        tx,
+    };
+    assert_eq!(
+        records,
+        [
+            record("Chrome", 1_000, 4_600, 100, 10),
+            record("Chrome", 4_600, 8_200, 150, 0),
+            record("Mail", 4_600, 8_200, 5, 7),
+            record("Mail", 8_200, 9_000, 0, 2),
+        ]
+    );
+    assert_eq!(records_between(&times[..1], &[]), []);
+}
+
+#[test]
+fn a_windows_program_is_named_by_windows_or_by_its_file() {
+    assert_eq!(
+        program_name(" Google Chrome ", r"\device\harddiskvolume3\chrome.exe"),
+        "Google Chrome"
+    );
+    assert_eq!(
+        program_name(
+            "",
+            r"\device\harddiskvolume3\program files\mozilla firefox\firefox.exe"
+        ),
+        "firefox"
+    );
+    assert_eq!(program_name(r"C:\Tools\sync.tool.EXE", ""), "sync.tool");
+    assert_eq!(
+        program_name("", "Microsoft.WindowsStore_8wekyb3d8bbwe"),
+        "Microsoft.WindowsStore_8wekyb3d8bbwe"
+    );
+    assert_eq!(program_name("System", "System"), "System");
+    // Windows leaves both blank for its own activity.
+    assert_eq!(program_name("  ", ""), "System");
+    assert_eq!(program_name("", r"C:\folder\"), "Unknown");
+}

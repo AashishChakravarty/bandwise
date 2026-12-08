@@ -1,6 +1,8 @@
 /**
  * Pictures the Mac app gets from macOS: SF Symbols, drawn in the text colour through a mask, and app
- * icons. Elsewhere the commands fail and the elements stay empty; the styles hide them there.
+ * icons. Elsewhere the commands fail: a symbol is then drawn from its look-alike in `public/icons`
+ * (Fluent UI System Icons, named after the SF Symbols they stand in for) and an app gets the
+ * terminal symbol.
  */
 import { call } from "./api";
 
@@ -19,14 +21,17 @@ function picture(kind: "symbol" | "app", name: string): Promise<string> {
   return url;
 }
 
+/** The address of a symbol's picture: macOS's own, or the look-alike that ships with the app. */
+function symbolUrl(name: string): Promise<string> {
+  // A full address: the styles use some symbols from a stylesheet, where a relative one would not resolve.
+  return picture("symbol", name).catch(() => new URL(`icons/${name}.svg`, document.baseURI).href);
+}
+
 function mask(target: HTMLElement, name: string): void {
-  picture("symbol", name).then(
-    (url) => {
-      target.style.setProperty("-webkit-mask-image", `url("${url}")`);
-      target.style.setProperty("mask-image", `url("${url}")`);
-    },
-    () => {},
-  );
+  symbolUrl(name).then((url) => {
+    target.style.setProperty("-webkit-mask-image", `url("${url}")`);
+    target.style.setProperty("mask-image", `url("${url}")`);
+  });
 }
 
 /** A new SF Symbol element. */
@@ -66,9 +71,8 @@ export function drawSymbols(): void {
     mask(target, target.dataset.symbol ?? "");
   }
   for (const name of ["chevron.down", "chevron.up.chevron.down"]) {
-    picture("symbol", name).then(
-      (url) => document.documentElement.style.setProperty(`--symbol-${name.replace(/\./g, "-")}`, `url("${url}")`),
-      () => {},
+    symbolUrl(name).then((url) =>
+      document.documentElement.style.setProperty(`--symbol-${name.replace(/\./g, "-")}`, `url("${url}")`),
     );
   }
 }

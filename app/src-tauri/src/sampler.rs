@@ -1,5 +1,6 @@
 //! Samples live speed and per-app traffic and saves it to the store. macOS reads the interface byte
-//! counters and runs `nettop`; other platforms get a sampler that reports nothing.
+//! counters and runs `nettop`; Windows copies the system's own records and reads its adapters'
+//! counters (`windows.rs`); other platforms get a sampler that reports nothing.
 
 use serde::Serialize;
 
@@ -23,6 +24,10 @@ pub struct Reading {
 }
 
 pub use platform::Sampler;
+
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod platform;
 
 #[cfg(target_os = "macos")]
 mod platform {
@@ -303,7 +308,7 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     use std::sync::Arc;
 

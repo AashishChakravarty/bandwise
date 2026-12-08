@@ -23,6 +23,7 @@ const SCREENS: Record<string, { load: () => Promise<() => void> }> = {
   settings,
 };
 const MAC_ONLY = ["devices", "speedtest"];
+const macOnlyHidden = () => ["phone", "windows"].some((kind) => document.body.classList.contains(kind));
 const POPOVER = new URLSearchParams(location.search).get("popover") === "1";
 /** Usage is saved every two seconds; an open popover reads its history again no more often than this. */
 const POPOVER_REFRESH_MS = 30_000;
@@ -51,11 +52,12 @@ async function refresh(force = false): Promise<void> {
   }
 }
 
-/** Marks a phone, whose look differs. */
+/** Marks a phone or a Windows PC, whose looks differ. */
 async function checkDevice(): Promise<void> {
   try {
     const device = await call<Device>("device");
     document.body.classList.toggle("phone", device.phone);
+    document.body.classList.toggle("windows", device.windows);
     report("device", null);
   } catch (error) {
     report("device", String(error));
@@ -66,7 +68,7 @@ async function checkDevice(): Promise<void> {
 function route(): void {
   const [name, ...rest] = location.hash.slice(1).split("/");
   const before = screen;
-  const known = name in SCREENS && !(document.body.classList.contains("phone") && MAC_ONLY.includes(name));
+  const known = name in SCREENS && !(macOnlyHidden() && MAC_ONLY.includes(name));
   screen = known ? name : "overview";
   let app: string | null = null;
   try {

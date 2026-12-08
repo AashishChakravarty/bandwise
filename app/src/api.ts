@@ -198,6 +198,8 @@ export interface Live {
 
 export interface Device {
   phone: boolean;
+  /** A Windows PC, which lacks the features that need macOS and its pictures. */
+  windows: boolean;
 }
 
 /** Where the interface gets its data. */

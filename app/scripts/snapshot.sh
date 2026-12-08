@@ -1,7 +1,7 @@
 #!/bin/sh
 # Renders every screen of the interface and the menu bar popover to PNG files from the sample data,
 # for checking the look without the app: wide (1200x900, or SNAPSHOT_WIDE=<width>,<height>) and phone
-# (390x844), light and dark.
+# (390x844), light and dark, plus the wide layout as Windows shows it.
 # Usage: scripts/snapshot.sh <output-directory>
 set -eu
 
@@ -76,6 +76,11 @@ for entry in overview apps apps/Dropbox activity devices "devices&blocked=1" spe
   for size in ${SNAPSHOT_WIDE:-1200,900} 390,844; do
     shoot "$name" "$size" "$switch#$screen"
   done
+done
+# The wide layout as a Windows PC shows it: look-alike icons and no Mac-only features.
+for screen in overview apps apps/Dropbox activity settings; do
+  name=$(echo "$screen" | sed 's|apps/.*|app-detail|')
+  shoot "$name-windows" "${SNAPSHOT_WIDE:-1200,900}" "&windows=1#$screen"
 done
 # The menu bar popover, in a frame the size of its window.
 shoot popover 408,781 "&popover=1"

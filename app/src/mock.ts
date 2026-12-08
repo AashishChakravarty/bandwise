@@ -305,10 +305,14 @@ const popover: Popover = {
   throttle_text: "↓ 10 Mbps  ↑ 5 Mbps",
 };
 
+// `&windows=1` shows the app as on a Windows PC: no pictures from macOS and no Mac-only features.
+const WINDOWS = QUERY.get("windows") === "1";
+
 /** Pictures come from a `pictures.json` file beside the page, which the snapshot script writes. */
 let pictures: Promise<Record<string, string>> | undefined;
 
 async function picture(args: Record<string, unknown>): Promise<ArrayBuffer> {
+  if (WINDOWS) throw new Error("Pictures come from macOS.");
   pictures ??= fetch("pictures.json").then((response) => (response.ok ? response.json() : {}));
   const png = (await pictures)[`${args.kind}/${args.name}`];
   if (png === undefined) throw new Error(`No picture of ${args.name}`);
@@ -451,7 +455,7 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   live_chart: liveChart,
   recent_chart: recentChart,
   // `&phone=1` shows the phone's wording.
-  device: () => ({ phone: QUERY.get("phone") === "1" }),
+  device: () => ({ phone: QUERY.get("phone") === "1", windows: WINDOWS }),
   apps: appList,
   app_detail: (args) => detail(args.app),
   activity,

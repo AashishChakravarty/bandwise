@@ -46,10 +46,10 @@ use crate::settings::Appearance;
 use crate::settings::{Choices, Settings};
 use crate::speed_test::{Runner, SpeedTests};
 
-#[cfg(target_os = "macos")]
+#[cfg(desktop)]
 const TRAY_ID: &str = "main";
-/// The argument the login item starts the app with, so it stays in the menu bar.
-#[cfg(target_os = "macos")]
+/// The argument a start at login passes, so the app stays in the menu bar or the notification area.
+#[cfg(desktop)]
 const LOGIN_ARGUMENT: &str = "--login";
 #[cfg(target_os = "macos")]
 const SCAN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(300);
@@ -76,7 +76,7 @@ pub struct AppState {
     #[cfg(target_os = "macos")]
     menu_bar: Mutex<Option<(settings::MenuBarLabel, bool)>>,
     /// The text shown on hovering over the menu bar item, so it is only set when it changes.
-    #[cfg(target_os = "macos")]
+    #[cfg(desktop)]
     menu_bar_tooltip: Mutex<String>,
     /// The last five minutes of live speed, oldest first.
     history: Mutex<VecDeque<Sample>>,
@@ -131,7 +131,7 @@ impl AppState {
             settings_path,
             #[cfg(target_os = "macos")]
             menu_bar: Mutex::new(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(desktop)]
             menu_bar_tooltip: Mutex::new(String::new()),
             history: Mutex::new(VecDeque::with_capacity(LIVE_SAMPLES)),
             problem: Mutex::new(None),
@@ -286,21 +286,7 @@ impl AppState {
     /// hotspot mark while the connection is costly, and puts the current rates in its tooltip.
     #[cfg(target_os = "macos")]
     fn update_menu_bar(&self) {
-        let (down, up) = lock(&self.history)
-            .back()
-            .map_or((0, 0), |sample| (sample.down, sample.up));
-        let tooltip = lock(&self.settings).menu_bar_tooltip(down, up);
-        let changed = {
-            let mut current = lock(&self.menu_bar_tooltip);
-            let changed = *current != tooltip;
-            if changed {
-                current.clone_from(&tooltip);
-            }
-            changed
-        };
-        if changed && let Some(tray) = self.app.tray_by_id(TRAY_ID) {
-            let _ = tray.set_tooltip(Some(&tooltip));
-        }
+        let (down, up) = self.show_rates_on_hover();
         let label = lock(&self.settings).menu_bar_label(down, up, || {
             self.store()
                 .and_then(|store| overview::today_text(&store, Local::now().date_naive()))
@@ -327,8 +313,36 @@ impl AppState {
         });
     }
 
-    #[cfg(not(target_os = "macos"))]
+    /// Windows shows no text beside its notification-area icon: the current rates are its tooltip.
+    #[cfg(windows)]
+    fn update_menu_bar(&self) {
+        self.show_rates_on_hover();
+    }
+
+    #[cfg(not(desktop))]
     fn update_menu_bar(&self) {}
+
+    /// Puts the current rates in the tooltip of the menu bar item or notification-area icon, and
+    /// returns them as download and upload in bytes per second.
+    #[cfg(desktop)]
+    fn show_rates_on_hover(&self) -> (i64, i64) {
+        let (down, up) = lock(&self.history)
+            .back()
+            .map_or((0, 0), |sample| (sample.down, sample.up));
+        let tooltip = lock(&self.settings).menu_bar_tooltip(down, up);
+        let changed = {
+            let mut current = lock(&self.menu_bar_tooltip);
+            let changed = *current != tooltip;
+            if changed {
+                current.clone_from(&tooltip);
+            }
+            changed
+        };
+        if changed && let Some(tray) = self.app.tray_by_id(TRAY_ID) {
+            let _ = tray.set_tooltip(Some(&tooltip));
+        }
+        (down, up)
+    }
 
     /// Gives every window the look chosen in Settings: the system's, light or dark.
     #[cfg(desktop)]
@@ -373,6 +387,8 @@ struct SettingsView {
 #[derive(Serialize)]
 struct Device {
     phone: bool,
+    /// A Windows PC, which lacks the features that need macOS and its pictures.
+    windows: bool,
 }
 
 type State<'a> = tauri::State<'a, Arc<AppState>>;
@@ -382,6 +398,7 @@ type State<'a> = tauri::State<'a, Arc<AppState>>;
 fn device() -> Device {
     Device {
         phone: cfg!(mobile),
+        windows: cfg!(windows),
     }
 }
 
@@ -677,7 +694,7 @@ fn set_throttle(state: State<'_>, on: bool) -> Result<(), String> {
 /// Makes the app start when the user logs in, or stops that.
 #[tauri::command(async)]
 fn set_open_at_login(app: AppHandle, enabled: bool) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(desktop)]
     {
         use tauri_plugin_autostart::ManagerExt;
         let login = app.autolaunch();
@@ -688,22 +705,22 @@ fn set_open_at_login(app: AppHandle, enabled: bool) -> Result<(), String> {
         }
         .map_err(|error| format!("Could not change Open at login: {error}"))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(desktop))]
     {
         let _ = (app, enabled);
-        Err("Open at login is set on a Mac only.".to_string())
+        Err("Open at login is set on a computer only.".to_string())
     }
 }
 
 /// The current settings and the app budgets.
 #[tauri::command(async)]
 fn settings(app: AppHandle, state: State<'_>) -> SettingsView {
-    #[cfg(target_os = "macos")]
+    #[cfg(desktop)]
     let open_at_login = {
         use tauri_plugin_autostart::ManagerExt;
         app.autolaunch().is_enabled().unwrap_or(false)
     };
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(desktop))]
     let open_at_login = {
         let _ = app;
         false
@@ -751,6 +768,49 @@ fn show_main_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// Shows the dashboard window and brings it to the front.
+#[cfg(windows)]
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Adds the notification-area icon: a click shows the dashboard, and its menu opens it or quits.
+#[cfg(windows)]
+fn build_tray(app: &AppHandle) -> tauri::Result<tauri::tray::TrayIcon> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let open = MenuItem::with_id(app, "open", "Open Bandwise", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID)
+        .tooltip("Bandwise")
+        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => show_main_window(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)
 }
 
 /// Shows the popover under the menu bar item without a click, once macOS has placed the item.
@@ -840,6 +900,15 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         });
     }
+    #[cfg(windows)]
+    {
+        // The app lives in the notification area. Opening it shows the dashboard; a start at login
+        // shows nothing.
+        build_tray(app)?;
+        if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
+            show_main_window(app);
+        }
+    }
     state.update_menu_bar();
     #[cfg(desktop)]
     state.show_appearance();
@@ -854,8 +923,13 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    // Registered first, as the plugin asks: opening the app while it runs shows the running copy.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        show_main_window(app);
+    }));
     let builder = builder.plugin(tauri_plugin_notification::init());
-    #[cfg(target_os = "macos")]
+    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_autostart::init(
         tauri_plugin_autostart::MacosLauncher::LaunchAgent,
         Some(vec![LOGIN_ARGUMENT]),

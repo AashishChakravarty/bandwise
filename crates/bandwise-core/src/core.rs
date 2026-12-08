@@ -1,6 +1,9 @@
 //! Pure logic for the usage tracker: parsing system tool output, alert rules, formatting, time keys,
 //! axis ticks and the throttle commands. No UI and no I/O.
 
+use std::collections::HashMap;
+use std::hash::Hash;
+
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Timelike};
 
 /// Size of macOS's `struct rt_msghdr`, the header of each routing message in the kernel's ARP dump.
@@ -348,4 +351,42 @@ pub fn day_key<Tz: TimeZone>(date: &DateTime<Tz>) -> String {
 /// `yyyy-MM-dd HH` in the date's time zone; the store's hour key.
 pub fn hour_key<Tz: TimeZone>(date: &DateTime<Tz>) -> String {
     format!("{} {:02}", day_key(date), date.hour())
+}
+
+/// Bytes received and sent between two readings of per-adapter byte counters, each keyed by its
+/// adapter. An adapter in only one of the readings adds nothing, and neither does a counter that went
+/// back: one that appears or restarts says nothing about the time between the readings.
+pub fn counter_growth<Adapter: Eq + Hash>(
+    before: &HashMap<Adapter, (u64, u64)>,
+    now: &HashMap<Adapter, (u64, u64)>,
+) -> (u64, u64) {
+    now.iter()
+        .filter_map(|(adapter, counters)| Some((before.get(adapter)?, counters)))
+        .fold((0, 0), |(rx, tx), (before, now)| {
+            (
+                rx + now.0.saturating_sub(before.0),
+                tx + now.1.saturating_sub(before.1),
+            )
+        })
+}
+
+/// The name to show for a Windows program: the one Windows gives it, or else its file's name
+/// without the folder and `.exe`. Windows identifies a desktop program by its path, and its own
+/// activity by no name and no path at all.
+pub fn program_name(name: &str, id: &str) -> String {
+    let name = name.trim();
+    let given = if name.is_empty() { id.trim() } else { name };
+    if given.is_empty() {
+        return "System".to_string();
+    }
+    let file = given.rsplit(['\\', '/']).next().unwrap_or(given);
+    let stem = file
+        .rsplit_once('.')
+        .filter(|(_, extension)| extension.eq_ignore_ascii_case("exe"))
+        .map_or(file, |(stem, _)| stem);
+    if stem.is_empty() {
+        "Unknown".to_string()
+    } else {
+        stem.to_string()
+    }
 }

@@ -28,12 +28,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10" /></svg>
         Activity
       </a>
-      <a href="#devices" class="desktop-only">
+      <a href="#devices" class="desktop-only needs-mac">
         <i class="symbol mac-only" data-symbol="laptopcomputer.and.iphone"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v9H3zM1 17h16M18 9h4v11h-4z" /></svg>
         Devices
       </a>
-      <a href="#speedtest" class="desktop-only">
+      <a href="#speedtest" class="desktop-only needs-mac">
         <i class="symbol mac-only" data-symbol="speedometer"></i>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l-3-7M4 20h16" /></svg>
         Speed Test
@@ -52,7 +52,7 @@
       <section id="page-overview" class="page" aria-labelledby="overview-title" hidden>
         <header>
           <h1 id="overview-title">Overview</h1>
-          <p class="secondary">Internet use on this <span class="not-mac">device</span><span class="mac-only">Mac</span></p>
+          <p class="secondary">Internet use on this <span class="not-mac">device</span><span class="mac-only"><span class="needs-mac">Mac</span><span class="windows-only">PC</span></span></p>
         </header>
 
         <div class="tiles">
@@ -92,7 +92,11 @@
           <section class="card" aria-labelledby="active-heading">
             <h2 id="active-heading">Active now</h2>
             <ul id="active" class="rows"></ul>
-            <p class="secondary desktop-only" id="active-empty">No app is using the network.</p>
+            <p class="secondary desktop-only needs-mac" id="active-empty">No app is using the network.</p>
+            <p class="secondary windows-only">
+              Windows does not report each app's live speed. Each app's totals are on the Apps screen and update
+              every minute while Bandwise is open.
+            </p>
           </section>
         </div>
 
@@ -128,7 +132,7 @@
           </div>
           <div class="controls">
             <div
-              class="segmented"
+              class="segmented needs-mac"
               id="apps-connections"
               role="group"
               aria-label="Connections"
@@ -378,9 +382,9 @@
 
         <form id="settings-form" novalidate>
           <section class="card" aria-labelledby="menu-heading">
-            <h2 id="menu-heading"><span class="desktop-only">Menu bar</span><span class="phone-only">Speed</span></h2>
+            <h2 id="menu-heading"><span class="desktop-only needs-mac">Menu bar</span><span class="phone-only">Speed</span><span class="windows-only">Speed</span></h2>
             <div class="group">
-            <label class="field desktop-only">
+            <label class="field desktop-only needs-mac">
               <span>Show</span>
               <span class="popup"><select id="menu-style">
                 <option value="stacked">Upload over download</option>
@@ -436,7 +440,7 @@
             </p>
           </section>
 
-          <section class="card desktop-only" aria-labelledby="throttle-heading">
+          <section class="card desktop-only needs-mac" aria-labelledby="throttle-heading">
             <h2 id="throttle-heading">Speed limit</h2>
             <div class="group">
             <label class="field">
@@ -465,7 +469,7 @@
             </p>
           </section>
 
-          <section class="card desktop-only" aria-labelledby="scan-heading">
+          <section class="card desktop-only needs-mac" aria-labelledby="scan-heading">
             <h2 id="scan-heading">Devices</h2>
             <div class="group">
             <label class="field">

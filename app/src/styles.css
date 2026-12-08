@@ -84,6 +84,13 @@ body.phone .mac-only {
   display: none !important;
 }
 
+/* Parts that need macOS, and their stand-ins on a Windows PC. */
+body.windows .needs-mac,
+body.windows .rate,
+body:not(.windows) .windows-only {
+  display: none !important;
+}
+
 #page-popover,
 #pop-arrow {
   display: none;

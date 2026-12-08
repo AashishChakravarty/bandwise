@@ -1,7 +1,8 @@
 //! Turns a system's own traffic records into the store's hourly rows. Some systems keep per-app
-//! history in buckets that do not line up with local hours.
+//! history in buckets that do not line up with local hours. Windows answers with each app's total over
+//! a span of time, so its totals are read at a row of moments and their growth becomes records.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Duration, NaiveDateTime, TimeZone, Timelike};
 
@@ -15,6 +16,8 @@ pub const MAX_RECORD_BYTES: i64 = 1 << 50;
 pub const SYNC_DAYS: i64 = 30;
 
 const MAX_RECORD_SECS: i64 = 86_400;
+// Running totals are read a day apart for older history and an hour apart for these last hours.
+const HOURLY_READING_SECS: i64 = 48 * 3_600;
 const MAX_APP_NAME_BYTES: usize = 255;
 // Covers the bucket still being filled and the one before it, which the system may still be writing.
 const SYNC_OVERLAP_HOURS: i64 = 6;
@@ -104,4 +107,47 @@ pub fn sync_start<Tz: TimeZone>(latest_hour: Option<&str>, now: &DateTime<Tz>) -
         .map_or(oldest.clone(), |start| start.clamp(oldest, now.clone()));
     let into_hour = i64::from(start.minute() * 60 + start.second());
     start.with_nanosecond(0).unwrap_or(start.clone()) - Duration::seconds(into_hour)
+}
+
+/// The moments, in seconds since the Unix epoch, at which to read a system's running totals so that
+/// their growth gives history from `from` to `now`: `from` itself, then a day apart while more than
+/// two days remain, then an hour apart, ending at `now`. Only `from` when it is not before `now`.
+pub fn reading_times(from: i64, now: i64) -> Vec<i64> {
+    let mut times = vec![from];
+    let mut at = from;
+    while at < now {
+        let step = if now - at > HOURLY_READING_SECS {
+            MAX_RECORD_SECS
+        } else {
+            3_600
+        };
+        at = (at + step).min(now);
+        times.push(at);
+    }
+    times
+}
+
+/// Records from running totals: `totals[i]` holds each app's received and sent bytes from `times[0]`
+/// to `times[i + 1]`, and each record is an app's growth over one step. A total that shrinks or goes
+/// missing adds nothing, and growth is measured from the highest total seen, so no byte counts twice.
+pub fn records_between(times: &[i64], totals: &[HashMap<String, (i64, i64)>]) -> Vec<UsageRecord> {
+    let mut highest: HashMap<&str, (i64, i64)> = HashMap::new();
+    let mut records = Vec::new();
+    for (span, reading) in times.windows(2).zip(totals) {
+        for (app, &(rx, tx)) in reading {
+            let seen = highest.entry(app.as_str()).or_default();
+            let grown = ((rx - seen.0).max(0), (tx - seen.1).max(0));
+            *seen = (seen.0.max(rx), seen.1.max(tx));
+            if grown != (0, 0) {
+                records.push(UsageRecord {
+                    app: app.clone(),
+                    start: span[0],
+                    end: span[1],
+                    rx: grown.0,
+                    tx: grown.1,
+                });
+            }
+        }
+    }
+    records
 }
