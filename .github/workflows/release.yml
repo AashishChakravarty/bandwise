@@ -59,5 +59,7 @@ jobs:
             https://github.com/AashishChakravarty/bandwise#opening-a-build-someone-shared-with-you
 
             Bandwise updates itself from these releases, unless you turn that off in Settings.
+
+            What changed: https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md
           updaterJsonPreferNsis: true
           args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}

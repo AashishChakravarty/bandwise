@@ -140,6 +140,8 @@ The engine is in `crates/bandwise-core`, the app shell in `app/src-tauri` and th
 
 Contributions are welcome. Please run `cargo test` before opening a pull request.
 
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
 ## License
 
 [MIT](LICENSE). The Windows icons are Microsoft's

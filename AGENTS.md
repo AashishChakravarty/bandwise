@@ -25,7 +25,8 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   the Rust target `x86_64-pc-windows-msvc`, `cargo-xwin`, and Homebrew's `llvm`, `lld` and `makensis`.
   `cargo xwin check` and `cargo xwin clippy` with `-p bandwise --target x86_64-pc-windows-msvc` check the
   Windows code. A Mac cannot run the result: Windows changes are tested by a person on a Windows PC.
-- Releases: push a tag such as `v1.1.0` that matches the version in `app/src-tauri/tauri.conf.json`.
+- Releases: add the version to `CHANGELOG.md`, then push a tag such as `v1.1.0` that matches the version
+  in `app/src-tauri/tauri.conf.json`.
   `.github/workflows/release.yml` builds the Mac app and the Windows installer, signs the update files
   and attaches them, with `latest.json`, to a draft GitHub Release; publishing the draft is what makes
   installed copies see the update. The same build by hand:
