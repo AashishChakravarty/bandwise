@@ -60,8 +60,17 @@ export interface Overview {
   month_limit: LimitUse | null;
   peak: { rate_text: string; hour_text: string } | null;
   daily: Chart;
-  top_apps: { app: string; total: number; total_text: string }[];
+  top_apps: AppRow[];
   insights: Insight[];
+}
+
+/** One app's bytes over a period. */
+export interface AppRow {
+  app: string;
+  rx: number;
+  tx: number;
+  total: number;
+  total_text: string;
 }
 
 export interface LimitUse {
@@ -71,11 +80,11 @@ export interface LimitUse {
 }
 
 export interface Popover {
-  today_text: string;
-  month_text: string;
+  today: Total;
+  month: Total;
   month_limit: LimitUse | null;
   costly: { detail: string; apps: { app: string; total_text: string }[] } | null;
-  apps: { app: string; total: number; total_text: string }[];
+  apps: AppRow[];
   throttle_on: boolean;
   throttle_text: string;
 }
@@ -130,6 +139,8 @@ export interface Choices {
   speed_in_bits: boolean;
   daily_limit_gb: number;
   monthly_limit_gb: number;
+  daily_limit_unit: string;
+  monthly_limit_unit: string;
   scan_devices: boolean;
   throttle_down_mbps: number;
   throttle_up_mbps: number;

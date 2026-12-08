@@ -1,18 +1,22 @@
 /**
- * The Settings screen: menu bar style, speed unit, usage alert limits, the speed limit, device
- * scanning, opening at login, the history file and the list of app budgets.
+ * The Settings screen: menu bar style, speed unit, usage alert limits in GB or MB, the speed limit,
+ * device scanning, opening at login and the list of app budgets.
  */
 import { act, call, type Choices, type Settings } from "./api";
 import { byId, changed, element, setRows } from "./dom";
 
 const MAX_LIMIT_GB = 1_000_000;
 const MAX_THROTTLE_MBPS = 10_000;
+const MB_PER_GB = 1024;
 
 let reloadScreen = (): void => {};
 
 const input = (id: string) => byId<HTMLInputElement>(id);
 const style = () => byId<HTMLSelectElement>("menu-style");
 const unit = () => byId<HTMLSelectElement>("speed-unit");
+const limitUnit = (id: string) => byId<HTMLSelectElement>(`${id}-unit`);
+/** How many of a limit's chosen unit make a gigabyte, the unit limits are kept in. */
+const perGigabyte = (id: string) => (limitUnit(id).value === "mb" ? MB_PER_GB : 1);
 
 function render(settings: Settings): void {
   // The switches follow the app's real state, so one whose change failed or was cancelled goes back.
@@ -27,8 +31,10 @@ function render(settings: Settings): void {
     };
     set(style(), settings.choices.menu_bar_style);
     set(unit(), settings.choices.speed_in_bits ? "bits" : "bytes");
-    set(input("daily-limit"), String(settings.choices.daily_limit_gb));
-    set(input("monthly-limit"), String(settings.choices.monthly_limit_gb));
+    set(limitUnit("daily-limit"), settings.choices.daily_limit_unit);
+    set(limitUnit("monthly-limit"), settings.choices.monthly_limit_unit);
+    set(input("daily-limit"), String(settings.choices.daily_limit_gb * perGigabyte("daily-limit")));
+    set(input("monthly-limit"), String(settings.choices.monthly_limit_gb * perGigabyte("monthly-limit")));
     set(input("throttle-down"), String(settings.choices.throttle_down_mbps));
     set(input("throttle-up"), String(settings.choices.throttle_up_mbps));
   }
@@ -51,9 +57,10 @@ function render(settings: Settings): void {
   );
 }
 
-function limit(field: HTMLInputElement): number | null {
-  const value = Number(field.value);
-  return field.value.trim() !== "" && value >= 0 && value <= MAX_LIMIT_GB ? value : null;
+/** The limit typed in the field `id`, in gigabytes, or nothing when it is out of range. */
+function limit(id: string): number | null {
+  const gigabytes = Number(input(id).value) / perGigabyte(id);
+  return input(id).value.trim() !== "" && gigabytes >= 0 && gigabytes <= MAX_LIMIT_GB ? gigabytes : null;
 }
 
 function cap(field: HTMLInputElement): number | null {
@@ -62,7 +69,7 @@ function cap(field: HTMLInputElement): number | null {
 }
 
 async function save(): Promise<void> {
-  const [dailyLimit, monthlyLimit] = [limit(input("daily-limit")), limit(input("monthly-limit"))];
+  const [dailyLimit, monthlyLimit] = [limit("daily-limit"), limit("monthly-limit")];
   const [down, up] = [cap(input("throttle-down")), cap(input("throttle-up"))];
   byId("limits-hint").hidden = dailyLimit !== null && monthlyLimit !== null;
   byId("throttle-hint").hidden = down !== null && up !== null;
@@ -72,6 +79,8 @@ async function save(): Promise<void> {
     speed_in_bits: unit().value === "bits",
     daily_limit_gb: dailyLimit,
     monthly_limit_gb: monthlyLimit,
+    daily_limit_unit: limitUnit("daily-limit").value,
+    monthly_limit_unit: limitUnit("monthly-limit").value,
     scan_devices: input("scan-devices").checked,
     throttle_down_mbps: down,
     throttle_up_mbps: up,
@@ -106,5 +115,4 @@ export function init(reload: () => void): void {
   const form = byId("settings-form");
   form.addEventListener("change", change);
   form.addEventListener("submit", (event) => event.preventDefault());
-  byId("show-history").addEventListener("click", () => act("show_history_file", {}));
 }

@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Datelike, Days, Months, NaiveTime, TimeDelta, TimeZone};
 
-use crate::core::{date_key, format_bytes};
+use crate::core::{date_key, format_bytes, format_limit};
 use crate::store::{AppUsage, UsageTotal};
 
 /// How an insight should be coloured.
@@ -102,7 +102,7 @@ fn month_insight<Tz: TimeZone>(input: &InsightInput<Tz>) -> Option<Insight> {
     })?;
     let used = sum(&input.daily, &date_key(first), "9999");
     let limit = input.monthly_limit_gb * GIGABYTE;
-    let limit_text = format!("{} GB", format_limit(input.monthly_limit_gb));
+    let limit_text = format_limit(input.monthly_limit_gb);
     if limit > 0.0 && used as f64 >= limit {
         return Some(insight(
             "exclamationmark.triangle.fill",
@@ -159,14 +159,6 @@ fn month_insight<Tz: TimeZone>(input: &InsightInput<Tz>) -> Option<Insight> {
         ),
         if has_limit { Tone::Good } else { Tone::Neutral },
     ))
-}
-
-fn format_limit(gb: f64) -> String {
-    if gb == gb.round() {
-        format!("{gb:.0}")
-    } else {
-        format!("{gb:.1}")
-    }
 }
 
 fn week_insight<Tz: TimeZone>(input: &InsightInput<Tz>) -> Option<Insight> {

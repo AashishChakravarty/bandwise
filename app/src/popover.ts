@@ -1,7 +1,8 @@
 /**
- * The menu bar popover: a costly-connection notice, live speed with the busiest apps, today's and
- * the month's totals, the top apps of a period, the speed limit switch and the buttons that open
- * the dashboard or quit. It tells the Rust side its height, which sizes the window.
+ * The menu bar popover: a header with the buttons that open the dashboard or quit, a
+ * costly-connection notice, live speed with the busiest apps, today's and the month's totals with
+ * what was downloaded and uploaded, the top apps of a period and the speed limit switch. It tells
+ * the Rust side its height, which sizes the window.
  */
 import { act, call, onPopoverShown, type Chart, type Live, type Popover } from "./api";
 import { sparkline } from "./charts";
@@ -32,8 +33,12 @@ function render(popover: Popover): void {
     setText("pop-costly-detail", popover.costly.detail);
     byId("pop-costly-apps").replaceChildren(...popover.costly.apps.map((app) => appRow(app.app, app.total_text)));
   }
-  setText("pop-today", popover.today_text);
-  setText("pop-month", popover.month_text);
+  setText("pop-today", popover.today.total_text);
+  setText("pop-today-down", popover.today.rx_text);
+  setText("pop-today-up", popover.today.tx_text);
+  setText("pop-month", popover.month.total_text);
+  setText("pop-month-down", popover.month.rx_text);
+  setText("pop-month-up", popover.month.tx_text);
   const limit = popover.month_limit;
   byId("pop-month-progress").hidden = limit === null;
   byId("pop-month-limit").hidden = limit === null;
@@ -50,8 +55,11 @@ function render(popover: Popover): void {
     "pop-apps-empty",
     popover.apps.map((app) => {
       const bar = element("span", "bar");
-      const fill = document.createElement("span");
+      const fill = element("span", "fill");
       fill.style.width = `${(app.total / largest) * 100}%`;
+      const downloaded = document.createElement("span");
+      downloaded.style.width = `${(app.rx / Math.max(1, app.total)) * 100}%`;
+      fill.append(downloaded, element("span", "uploaded"));
       bar.append(fill);
       const usage = element("span", "usage");
       usage.append(element("span", "name", app.app), element("span", "amount", app.total_text), bar);

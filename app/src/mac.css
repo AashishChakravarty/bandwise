@@ -350,7 +350,8 @@
     button,
     select,
     input[type="text"],
-    input[type="number"] {
+    input[type="number"],
+    input[type="date"] {
       min-height: 22px;
       padding: 2px 10px;
       border: 0;
@@ -412,7 +413,8 @@
     }
 
     input[type="text"],
-    input[type="number"] {
+    input[type="number"],
+    input[type="date"] {
       padding-inline: 6px;
       border-radius: 5px;
       box-shadow:
@@ -501,7 +503,16 @@
     }
 
     #apps-period {
-      width: 380px;
+      width: 430px;
+    }
+
+    .range {
+      justify-content: flex-end;
+      margin-top: -8px;
+    }
+
+    .unit-field .popup select {
+      color: inherit;
     }
 
     .stepper span {
@@ -955,6 +966,17 @@ body.popover {
     border-top: 1px solid var(--line);
   }
 
+  .pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 10px;
+  }
+
+  .pop-head b {
+    font-weight: 600;
+  }
+
   .caption {
     color: var(--secondary);
     font-size: 10px;
@@ -1062,6 +1084,23 @@ body.popover {
     font-variant-numeric: tabular-nums;
   }
 
+  .split {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: -2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .split .symbol {
+    width: 8px;
+    height: 9px;
+  }
+
+  .split .up {
+    margin-left: 7px;
+  }
+
   #pop-chart {
     height: 44px;
   }
@@ -1108,6 +1147,21 @@ body.popover {
   #pop-apps .bar {
     grid-column: 1 / -1;
     height: 4px;
+  }
+
+  #pop-apps .fill {
+    display: flex;
+    overflow: hidden;
+  }
+
+  #pop-apps .fill span {
+    min-width: 0;
+    border-radius: 0;
+  }
+
+  #pop-apps .uploaded {
+    flex: 1;
+    background: var(--upload);
   }
 
   .empty {
@@ -1158,14 +1212,45 @@ body.popover {
     height: 12px;
   }
 
-  .field {
-    justify-content: flex-start;
-    gap: 8px;
+  .limit {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--track);
   }
 
-  .field .caption {
+  .limit-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 14%));
+    color: var(--secondary);
+  }
+
+  .limit:has(input:checked) .limit-icon {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .limit-icon .symbol {
+    width: 16px;
+    height: 14px;
+  }
+
+  .limit-text {
+    flex: 1;
+    font-weight: 500;
+  }
+
+  .limit-text .caption {
     display: block;
     margin-top: 1px;
+    font-variant-numeric: tabular-nums;
   }
 
   input[role="switch"] {
@@ -1191,6 +1276,7 @@ body.popover {
 
   .buttons {
     flex-wrap: nowrap;
+    gap: 6px;
   }
 
   .buttons button {
@@ -1211,14 +1297,6 @@ body.popover {
   .buttons .symbol {
     width: 14px;
     height: 14px;
-  }
-
-  .buttons .primary {
-    margin-right: auto;
-    padding-inline: 10px;
-    background: var(--accent);
-    color: #fff;
-    font-weight: 400;
   }
 
   :focus-visible {

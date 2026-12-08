@@ -14,7 +14,7 @@ const MIN_BUDGET_GB: f64 = 0.01;
 const MAX_APP_NAME: usize = 255;
 const GIGABYTE: f64 = (1u64 << 30) as f64;
 
-/// The period the Apps screen sums usage over.
+/// The period the Apps screen sums usage over: one that ends today, or the days the user picked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Span {
@@ -22,27 +22,49 @@ pub enum Span {
     Week,
     ThirtyDays,
     Month,
+    /// From one day to another, both included; given the wrong way round, they are swapped.
+    Custom {
+        from: NaiveDate,
+        to: NaiveDate,
+    },
 }
 
 impl Span {
-    /// The day keys `[from, to)` the period covers when it ends today.
-    pub fn range(self, today: NaiveDate) -> (String, String) {
+    /// The first and last day of the period as of `today`.
+    fn days(self, today: NaiveDate) -> (NaiveDate, NaiveDate) {
         let days_ago = |days| today.checked_sub_days(Days::new(days)).unwrap_or(today);
-        let from = match self {
-            Span::Today => today,
-            Span::Week => days_ago(6),
-            Span::ThirtyDays => days_ago(29),
-            Span::Month => today.with_day(1).unwrap_or(today),
-        };
-        (date_key(from), date_key(next_day(today)))
+        match self {
+            Span::Today => (today, today),
+            Span::Week => (days_ago(6), today),
+            Span::ThirtyDays => (days_ago(29), today),
+            Span::Month => (today.with_day(1).unwrap_or(today), today),
+            Span::Custom { from, to } => (from.min(to), from.max(to)),
+        }
     }
 
-    fn label(self) -> &'static str {
+    /// The day keys `[from, to)` the period covers as of `today`.
+    pub fn range(self, today: NaiveDate) -> (String, String) {
+        let (first, last) = self.days(today);
+        (date_key(first), date_key(next_day(last)))
+    }
+
+    fn label(self) -> String {
         match self {
-            Span::Today => "today",
-            Span::Week => "7 days",
-            Span::ThirtyDays => "30 days",
-            Span::Month => "this month",
+            Span::Today => "today".to_string(),
+            Span::Week => "7 days".to_string(),
+            Span::ThirtyDays => "30 days".to_string(),
+            Span::Month => "this month".to_string(),
+            Span::Custom { from, to } => {
+                let (first, last) = (from.min(to), from.max(to));
+                let end = last.format("%-d %b %Y");
+                if first == last {
+                    end.to_string()
+                } else if first.year() == last.year() {
+                    format!("{} – {end}", first.format("%-d %b"))
+                } else {
+                    format!("{} – {end}", first.format("%-d %b %Y"))
+                }
+            }
         }
     }
 }
@@ -377,9 +399,50 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_period_covers_the_chosen_days_in_either_order() {
+        let temp = sample();
+        let today = day(2026, 12, 4);
+        let custom = |from, to| Span::Custom { from, to };
+        let november = custom(day(2026, 11, 1), day(2026, 11, 20));
+        assert_eq!(
+            november.range(today),
+            ("2026-11-01".to_string(), "2026-11-21".to_string())
+        );
+        let shown = list(&temp.store, today, november, Sort::Name, false).expect("list");
+        assert_eq!(names(&shown), ["Old", "Safari"]);
+        assert_eq!(shown.subtitle, "2 apps used 16.0 MB (1 Nov – 20 Nov 2026)");
+
+        let backwards = custom(day(2026, 11, 20), day(2026, 11, 1));
+        assert_eq!(backwards.range(today), november.range(today));
+        assert_eq!(backwards.label(), november.label());
+        assert_eq!(
+            custom(day(2026, 12, 1), day(2026, 12, 1)).label(),
+            "1 Dec 2026"
+        );
+        assert_eq!(
+            custom(day(2025, 12, 28), day(2026, 1, 3)).label(),
+            "28 Dec 2025 – 3 Jan 2026"
+        );
+        let one_day = custom(day(2026, 12, 1), day(2026, 12, 1));
+        let zoom = detail(&temp.store, today, "Zoom", one_day).expect("detail");
+        assert_eq!(zoom.total_text, "1.0 MB (1 Dec 2026)");
+    }
+
+    #[test]
     fn unknown_periods_and_sorts_are_refused() {
         assert!(serde_json::from_str::<Span>(r#""thirty_days""#).is_ok());
         assert!(serde_json::from_str::<Span>(r#""year""#).is_err());
+        assert_eq!(
+            serde_json::from_str::<Span>(r#"{"custom":{"from":"2026-11-20","to":"2026-12-01"}}"#)
+                .expect("custom"),
+            Span::Custom {
+                from: day(2026, 11, 20),
+                to: day(2026, 12, 1)
+            }
+        );
+        assert!(
+            serde_json::from_str::<Span>(r#"{"custom":{"from":"2026-02-30","to":"x"}}"#).is_err()
+        );
         assert!(serde_json::from_str::<Sort>(r#""download""#).is_ok());
         assert!(serde_json::from_str::<Sort>(r#""rx; DROP TABLE""#).is_err());
     }

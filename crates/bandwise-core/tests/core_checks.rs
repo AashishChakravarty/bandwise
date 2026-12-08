@@ -165,6 +165,16 @@ fn formats_bytes() {
 }
 
 #[test]
+fn formats_limits_in_the_unit_that_reads_best() {
+    assert_eq!(format_limit(200.0), "200 GB");
+    assert_eq!(format_limit(2.5), "2.5 GB");
+    assert_eq!(format_limit(500.0 / 1024.0), "500 MB");
+    assert_eq!(format_limit(1500.0 / 1024.0), "1500 MB");
+    assert_eq!(format_limit(2048.0 / 1024.0), "2 GB");
+    assert_eq!(format_limit(0.5 / 1024.0), "0.5 MB");
+}
+
+#[test]
 fn keys_use_the_dates_local_time() {
     let kolkata = FixedOffset::east_opt(5 * 3600 + 1800).expect("valid offset");
     let date = kolkata

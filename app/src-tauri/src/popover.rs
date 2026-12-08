@@ -17,7 +17,7 @@ use crate::appkit::PointerScreen;
 use crate::apps::Span;
 use crate::charts::{next_day, text};
 use crate::lock;
-use crate::overview::{self, AppRow, LimitUse, TOP_APPS, app_rows};
+use crate::overview::{self, AppRow, LimitUse, TOP_APPS, Total, app_rows};
 use crate::settings::Settings;
 
 pub const LABEL: &str = "popover";
@@ -47,8 +47,8 @@ pub struct Costly {
 /// Everything the popover shows from stored history and the settings.
 #[derive(Debug, Serialize)]
 pub struct Popover {
-    pub today_text: String,
-    pub month_text: String,
+    pub today: Total,
+    pub month: Total,
     pub month_limit: Option<LimitUse>,
     pub costly: Option<Costly>,
     /// The period's top apps.
@@ -85,21 +85,20 @@ pub fn load(
             })
         })
         .transpose()?;
-    let apps = store
-        .usage_by_app(&span.range(today).0, &tomorrow, false)
-        .map_err(text)?;
+    let (from, to) = span.range(today);
+    let apps = store.usage_by_app(&from, &to, false).map_err(text)?;
     Ok(Popover {
-        today_text: overview::total(store, today, today)?.total_text,
+        today: overview::total(store, today, today)?,
         month_limit: overview::limit_use(
             month.rx.saturating_add(month.tx),
             settings.monthly_limit_gb,
         ),
-        month_text: month.total_text,
+        month,
         costly,
         apps: app_rows(&apps, TOP_APPS),
         throttle_on: settings.throttle_on,
         throttle_text: format!(
-            "{} Mbps down, {} Mbps up",
+            "↓ {} Mbps  ↑ {} Mbps",
             settings.throttle_down_mbps, settings.throttle_up_mbps
         ),
     })
@@ -301,7 +300,7 @@ mod tests {
         let store = Store::open(&path).expect("store");
         let add = |hour: &str, app: &str, rx: i64, costly: bool| {
             store
-                .add_usage(hour, &[(app, rx, 0)], costly)
+                .add_usage(hour, &[(app, rx, rx / 2)], costly)
                 .expect("usage");
         };
         add("2026-12-04 09", "Safari", 2048, false);
@@ -315,12 +314,15 @@ mod tests {
         };
 
         let shown = load(&store, today, Span::Today, &settings, None).expect("popover");
-        assert_eq!(shown.today_text, "3.0 KB");
-        assert_eq!(shown.month_text, "7.0 KB");
+        assert_eq!(shown.today.total_text, "4.5 KB");
+        assert_eq!(shown.today.rx_text, "3.0 KB");
+        assert_eq!(shown.today.tx_text, "1.5 KB");
+        assert_eq!(shown.month.total_text, "10.5 KB");
+        assert_eq!((shown.apps[0].rx, shown.apps[0].tx), (2048, 1024));
         assert_eq!(shown.month_limit.expect("limit").limit_text, "2 GB");
         assert!(shown.costly.is_none());
         assert_eq!(shown.apps.len(), 2);
-        assert_eq!(shown.throttle_text, "10 Mbps down, 5 Mbps up");
+        assert_eq!(shown.throttle_text, "↓ 10 Mbps  ↑ 5 Mbps");
 
         let week =
             load(&store, today, Span::Week, &settings, Some("Low Data Mode")).expect("popover");
@@ -329,7 +331,7 @@ mod tests {
         let costly = week.costly.expect("costly");
         assert_eq!(
             costly.detail,
-            "Low Data Mode · 1.0 KB used on costly connections today"
+            "Low Data Mode · 1.5 KB used on costly connections today"
         );
         assert_eq!(costly.apps[0].app, "Zoom");
         drop(store);

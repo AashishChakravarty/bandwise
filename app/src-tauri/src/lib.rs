@@ -62,8 +62,6 @@ pub struct AppState {
     store: Result<Mutex<Store>, String>,
     settings: Mutex<Settings>,
     settings_path: Option<PathBuf>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    database_path: Option<PathBuf>,
     /// What the menu bar item shows now, so it is only redrawn when that changes.
     #[cfg(target_os = "macos")]
     menu_bar: Mutex<Option<(settings::MenuBarLabel, bool)>>,
@@ -102,7 +100,6 @@ impl AppState {
                 std::process::exit(0)
             })
         });
-        let database_path = path.as_ref().ok().cloned();
         let store = path
             .and_then(|path| Store::open(path).map_err(|error| error.to_string()))
             .map(Mutex::new)
@@ -119,7 +116,6 @@ impl AppState {
             store,
             settings: Mutex::new(settings),
             settings_path,
-            database_path,
             #[cfg(target_os = "macos")]
             menu_bar: Mutex::new(None),
             history: Mutex::new(VecDeque::with_capacity(LIVE_SAMPLES)),
@@ -445,29 +441,6 @@ fn picture(state: State<'_>, kind: String, name: String) -> Result<tauri::ipc::R
     }
 }
 
-/// Shows the history file in the Finder.
-#[tauri::command(async)]
-fn show_history_file(state: State<'_>) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        let path = state
-            .database_path
-            .as_ref()
-            .ok_or("There is no history file.")?;
-        std::process::Command::new("/usr/bin/open")
-            .arg("-R")
-            .arg(path)
-            .status()
-            .map(|_| ())
-            .map_err(|error| format!("Could not open the Finder: {error}"))
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = state;
-        Err("The history file is shown on a Mac only.".to_string())
-    }
-}
-
 /// Live speed over the last five minutes.
 #[tauri::command(async)]
 fn live_chart(state: State<'_>) -> Chart {
@@ -774,7 +747,6 @@ pub fn run() {
             open_dashboard,
             quit,
             picture,
-            show_history_file,
             live_chart,
             apps,
             app_detail,

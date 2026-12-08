@@ -1,6 +1,7 @@
 /**
- * The Apps screen: every app's usage for a period in a sortable list, and the selected app's detail
- * with its history and data-budget editor. On narrow windows the detail is its own view.
+ * The Apps screen: every app's usage for a period, or for the days the user picks, in a sortable
+ * list, and the selected app's detail with its history and data-budget editor. On narrow windows
+ * the detail is its own view.
  */
 import { act, call, type AppList, type Detail, type Live } from "./api";
 import { seriesChart } from "./charts";
@@ -11,6 +12,8 @@ const MIN_BUDGET_GB = 0.01;
 const MAX_BUDGET_GB = 1_000_000;
 
 let period = "week";
+/** The days of the custom period, as `yyyy-mm-dd`. */
+let range = { from: "", to: "" };
 let sort = "total";
 let costlyOnly = false;
 /** The app named in the address; without one the first app of the list is shown. */
@@ -19,6 +22,9 @@ let shownApp: string | null = null;
 let rates = new Map<string, string>();
 let reloadScreen = (): void => {};
 
+/** The period as the commands take it. */
+const span = () => (period === "custom" ? { custom: range } : period);
+const rangeInputs = () => [byId<HTMLInputElement>("apps-from"), byId<HTMLInputElement>("apps-to")];
 const limitInput = () => byId<HTMLInputElement>("budget-limit");
 const periodInputs = () => [...byId("budget-form").querySelectorAll<HTMLInputElement>("input[type=radio]")];
 
@@ -134,9 +140,9 @@ function renderDetail(detail: Detail | null): void {
 
 /** Fetches the list and the selected app's detail; the returned function shows them. */
 export async function load(): Promise<() => void> {
-  const list = await call<AppList>("apps", { period, sort, costly_only: costlyOnly });
+  const list = await call<AppList>("apps", { period: span(), sort, costly_only: costlyOnly });
   const current = selected ?? list.rows[0]?.app ?? null;
-  const detail = current === null ? null : await call<Detail>("app_detail", { app: current, period });
+  const detail = current === null ? null : await call<Detail>("app_detail", { app: current, period: span() });
   return () => {
     renderList(list, current);
     renderDetail(detail);
@@ -158,13 +164,38 @@ export function live(reading: Live): void {
   }
 }
 
-/** Wires the connection and period switches, the sort buttons and the budget editor; `reload` refetches the screen. */
+/** The local day `daysAgo` days before today, as `yyyy-mm-dd`. */
+function dayKey(daysAgo: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() - daysAgo);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
+
+/** Takes over the custom period's days once both are filled in; a day moved past the other takes the other along. */
+function readRange(moved?: EventTarget | null): void {
+  const [from, to] = rangeInputs();
+  if (!from.value || !to.value) return;
+  if (from.value > to.value) (moved === to ? from : to).value = moved === to ? to.value : from.value;
+  range = { from: from.value, to: to.value };
+  reloadScreen();
+}
+
+/** Wires the connection and period switches, the custom period's days, the sort buttons and the budget editor; `reload` refetches the screen. */
 export function init(reload: () => void): void {
   reloadScreen = reload;
+  const [from, to] = rangeInputs();
   choiceGroup("apps-period", period, (value) => {
     period = value;
+    byId("apps-range").hidden = value !== "custom";
+    if (value === "custom" && (!from.value || !to.value)) {
+      from.value = dayKey(6);
+      to.value = dayKey(0);
+      range = { from: from.value, to: to.value };
+    }
     reload();
   });
+  byId("apps-range").addEventListener("change", (event) => readRange(event.target));
   choiceGroup("apps-connections", "all", (value) => {
     costlyOnly = value === "costly";
     reload();

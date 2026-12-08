@@ -243,14 +243,22 @@ const overview: Overview = {
   month_limit: { fraction: 0.082, percent_text: "8%", limit_text: "200 GB" },
   peak: { rate_text: "12.7 Mbps", hour_text: "9 AM" },
   daily: daily(1),
-  top_apps: [
-    ["Google Chrome", 721],
-    ["Dropbox", 553],
-    ["zoom.us", 246],
-    ["Safari", 229],
-    ["Music", 159],
-    ["Slack", 134],
-  ].map(([app, megabytes]) => ({ app: String(app), total: Number(megabytes) * MB, total_text: `${megabytes} MB` })),
+  top_apps: (
+    [
+      ["Google Chrome", 721, 0.05],
+      ["Dropbox", 553, 0.76],
+      ["zoom.us", 246, 0.31],
+      ["Safari", 229, 0.04],
+      ["Music", 159, 0.01],
+      ["Slack", 134, 0.17],
+    ] as [string, number, number][]
+  ).map(([app, megabytes, uploaded]) => ({
+    app,
+    rx: megabytes * MB * (1 - uploaded),
+    tx: megabytes * MB * uploaded,
+    total: megabytes * MB,
+    total_text: `${megabytes} MB`,
+  })),
   insights: [
     { symbol: "calendar", title: "On pace for about 140 GB this month", detail: "16.4 GB used so far, of your 200 GB limit", tone: "good" },
     { symbol: "equal.circle", title: "Usage steady week on week", detail: "34.5 GB in the last 7 days, 31.8 GB the week before", tone: "neutral" },
@@ -260,8 +268,8 @@ const overview: Overview = {
 };
 
 const popover: Popover = {
-  today_text: overview.today.total_text,
-  month_text: overview.month.total_text,
+  today: overview.today,
+  month: overview.month,
   month_limit: overview.month_limit,
   // `&costly=1` shows the costly-connection notice.
   costly:
@@ -277,7 +285,7 @@ const popover: Popover = {
       : null,
   apps: overview.top_apps,
   throttle_on: false,
-  throttle_text: "10 Mbps down, 5 Mbps up",
+  throttle_text: "↓ 10 Mbps  ↑ 5 Mbps",
 };
 
 /** Pictures come from a `pictures.json` file beside the page, which the snapshot script writes. */
@@ -390,6 +398,8 @@ const settings: Settings = {
     speed_in_bits: true,
     daily_limit_gb: 0,
     monthly_limit_gb: 200,
+    daily_limit_unit: "gb",
+    monthly_limit_unit: "gb",
     scan_devices: true,
     throttle_down_mbps: 10,
     throttle_up_mbps: 5,
@@ -418,7 +428,6 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   open_dashboard: () => null,
   quit: () => null,
   picture,
-  show_history_file: () => null,
   live_chart: liveChart,
   // `&phone=1` shows the phone's wording.
   device: () => ({ phone: QUERY.get("phone") === "1" }),

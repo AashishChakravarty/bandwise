@@ -185,6 +185,23 @@ pub fn format_bytes(n: i64) -> String {
     }
 }
 
+/// A usage limit of `gb` gigabytes, such as `200 GB` or `2.5 GB`; one that needs more than a decimal
+/// in gigabytes is given in megabytes, such as `500 MB`.
+pub fn format_limit(gb: f64) -> String {
+    let tenths = gb * 10.0;
+    let (value, unit) = if (tenths - tenths.round()).abs() < 1e-6 {
+        (gb, "GB")
+    } else {
+        (gb * 1024.0, "MB")
+    };
+    let value = (value * 10.0).round() / 10.0;
+    if value == value.round() {
+        format!("{value:.0} {unit}")
+    } else {
+        format!("{value:.1} {unit}")
+    }
+}
+
 fn format_scaled(value: f64, unit: &str) -> String {
     if value < 100.0 {
         format!("{value:.1} {unit}")

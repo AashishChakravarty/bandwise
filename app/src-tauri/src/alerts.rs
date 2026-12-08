@@ -1,7 +1,9 @@
 //! Usage and budget alerts: decides which notifications are due after a sample is saved and records
 //! that they were sent, so each fires once per day or month.
 
-use bandwise_core::{Grain, Period, Store, alert_due, budgets_passed, date_key, format_bytes};
+use bandwise_core::{
+    Grain, Period, Store, alert_due, budgets_passed, date_key, format_bytes, format_limit,
+};
 use chrono::NaiveDate;
 
 use crate::apps::{BudgetUsage, Span};
@@ -50,8 +52,9 @@ pub fn due(
         if alert_due(used, limit_gb, alerted, period_key) {
             alerted.clone_from(period_key);
             messages.push(format!(
-                "{label} usage on this device reached {} (limit {limit_gb} GB).",
-                format_bytes(used)
+                "{label} usage on this device reached {} (limit {}).",
+                format_bytes(used),
+                format_limit(limit_gb)
             ));
         }
     }

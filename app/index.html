@@ -141,9 +141,15 @@
               <button type="button" value="week">7 Days</button>
               <button type="button" value="thirty_days">30 Days</button>
               <button type="button" value="month">This Month</button>
+              <button type="button" value="custom">Custom</button>
             </div>
           </div>
         </header>
+
+        <div class="range list-part" id="apps-range" hidden>
+          <label><span>From</span><input type="date" id="apps-from" /></label>
+          <label><span>To</span><input type="date" id="apps-to" /></label>
+        </div>
 
         <div class="apps-layout">
           <section class="card list-part" aria-labelledby="apps-title">
@@ -397,15 +403,21 @@
             <label class="field desktop-only">
               <span>Daily limit</span>
               <span class="unit-field">
-                <input id="daily-limit" type="number" inputmode="decimal" min="0" max="1000000" step="0.1" aria-describedby="limits-hint limits-about" />
-                GB
+                <input id="daily-limit" type="number" inputmode="decimal" min="0" step="0.1" aria-describedby="limits-hint limits-about" />
+                <span class="popup"><select id="daily-limit-unit" aria-label="Daily limit unit">
+                  <option value="gb">GB</option>
+                  <option value="mb">MB</option>
+                </select></span>
               </span>
             </label>
             <label class="field">
               <span>Monthly limit</span>
               <span class="unit-field">
-                <input id="monthly-limit" type="number" inputmode="decimal" min="0" max="1000000" step="0.1" aria-describedby="limits-hint limits-about" />
-                GB
+                <input id="monthly-limit" type="number" inputmode="decimal" min="0" step="0.1" aria-describedby="limits-hint limits-about" />
+                <span class="popup"><select id="monthly-limit-unit" aria-label="Monthly limit unit">
+                  <option value="gb">GB</option>
+                  <option value="mb">MB</option>
+                </select></span>
               </span>
             </label>
             </div>
@@ -471,10 +483,6 @@
               <span>Open at login</span>
               <input id="open-at-login" type="checkbox" role="switch" />
             </label>
-            <div class="field">
-              <span>History</span>
-              <button type="button" id="show-history">Show in Finder</button>
-            </div>
             </div>
           </section>
         </form>
@@ -495,6 +503,14 @@
     </main>
 
     <section id="page-popover" aria-label="Bandwise" hidden>
+      <header class="pop-part pop-head">
+        <b>Bandwise</b>
+        <div class="buttons">
+          <button type="button" id="pop-open"><i class="symbol" data-symbol="macwindow"></i>Dashboard</button>
+          <button type="button" id="pop-settings" title="Settings" aria-label="Settings"><i class="symbol" data-symbol="gearshape"></i></button>
+          <button type="button" id="pop-quit" title="Quit Bandwise" aria-label="Quit Bandwise"><i class="symbol" data-symbol="power"></i></button>
+        </div>
+      </header>
       <div class="pop-part" id="pop-costly" hidden>
         <div class="costly">
           <p class="costly-title"><i class="symbol warning" data-symbol="personalhotspot"></i><span>Costly connection</span></p>
@@ -522,10 +538,18 @@
         <p>
           <span class="caption">Today</span>
           <b id="pop-today">–</b>
+          <span class="caption split">
+            <i class="symbol down" data-symbol="arrow.down"></i><span class="visually-hidden">Downloaded</span><span id="pop-today-down">–</span>
+            <i class="symbol up" data-symbol="arrow.up"></i><span class="visually-hidden">Uploaded</span><span id="pop-today-up">–</span>
+          </span>
         </p>
         <p>
           <span class="caption">This month</span>
           <b id="pop-month">–</b>
+          <span class="caption split">
+            <i class="symbol down" data-symbol="arrow.down"></i><span class="visually-hidden">Downloaded</span><span id="pop-month-down">–</span>
+            <i class="symbol up" data-symbol="arrow.up"></i><span class="visually-hidden">Uploaded</span><span id="pop-month-up">–</span>
+          </span>
           <span class="bar" id="pop-month-progress" aria-hidden="true" hidden><span id="pop-month-bar"></span></span>
           <span class="caption" id="pop-month-limit" hidden></span>
         </p>
@@ -543,15 +567,11 @@
         <p class="caption" id="pop-problem" role="alert" hidden>
           <i class="symbol warning" data-symbol="exclamationmark.triangle.fill"></i><span id="pop-problem-text"></span>
         </p>
-        <label class="field">
-          <span>Speed limit<span class="caption" id="pop-throttle-text"></span></span>
+        <label class="limit">
+          <span class="limit-icon"><i class="symbol" data-symbol="tortoise.fill"></i></span>
+          <span class="limit-text">Speed limit<span class="caption" id="pop-throttle-text"></span></span>
           <input id="pop-throttle" type="checkbox" role="switch" />
         </label>
-        <div class="buttons">
-          <button type="button" id="pop-open" class="primary"><i class="symbol" data-symbol="macwindow"></i>Open Dashboard</button>
-          <button type="button" id="pop-settings" title="Settings" aria-label="Settings"><i class="symbol" data-symbol="gearshape"></i></button>
-          <button type="button" id="pop-quit" title="Quit Bandwise" aria-label="Quit Bandwise"><i class="symbol" data-symbol="power"></i></button>
-        </div>
       </div>
     </section>
   </body>

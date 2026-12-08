@@ -24,6 +24,15 @@ pub enum MenuBarStyle {
     Icon,
 }
 
+/// The unit the Settings screen shows a usage limit in; the limit itself is kept in gigabytes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LimitUnit {
+    #[default]
+    Gb,
+    Mb,
+}
+
 /// Everything in the settings file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,6 +44,8 @@ pub struct Settings {
     pub daily_limit_gb: f64,
     /// Gigabytes a month before a usage alert; 0 turns the alert off.
     pub monthly_limit_gb: f64,
+    pub daily_limit_unit: LimitUnit,
+    pub monthly_limit_unit: LimitUnit,
     /// The day (`yyyy-MM-dd`) the daily alert was last sent for.
     pub daily_alerted: String,
     /// The month (`yyyy-MM`) the monthly alert was last sent for.
@@ -56,6 +67,8 @@ impl Default for Settings {
             speed_in_bits: true,
             daily_limit_gb: 0.0,
             monthly_limit_gb: 0.0,
+            daily_limit_unit: LimitUnit::default(),
+            monthly_limit_unit: LimitUnit::default(),
             daily_alerted: String::new(),
             monthly_alerted: String::new(),
             scan_devices: true,
@@ -74,6 +87,8 @@ pub struct Choices {
     pub speed_in_bits: bool,
     pub daily_limit_gb: f64,
     pub monthly_limit_gb: f64,
+    pub daily_limit_unit: LimitUnit,
+    pub monthly_limit_unit: LimitUnit,
     pub scan_devices: bool,
     pub throttle_down_mbps: u32,
     pub throttle_up_mbps: u32,
@@ -132,6 +147,8 @@ impl Settings {
             speed_in_bits: self.speed_in_bits,
             daily_limit_gb: self.daily_limit_gb,
             monthly_limit_gb: self.monthly_limit_gb,
+            daily_limit_unit: self.daily_limit_unit,
+            monthly_limit_unit: self.monthly_limit_unit,
             scan_devices: self.scan_devices,
             throttle_down_mbps: self.throttle_down_mbps,
             throttle_up_mbps: self.throttle_up_mbps,
@@ -161,6 +178,8 @@ impl Settings {
         self.speed_in_bits = choices.speed_in_bits;
         self.daily_limit_gb = choices.daily_limit_gb;
         self.monthly_limit_gb = choices.monthly_limit_gb;
+        self.daily_limit_unit = choices.daily_limit_unit;
+        self.monthly_limit_unit = choices.monthly_limit_unit;
         self.scan_devices = choices.scan_devices;
         (self.throttle_down_mbps, self.throttle_up_mbps) = caps;
         Ok(())
@@ -263,6 +282,8 @@ mod tests {
             speed_in_bits: false,
             daily_limit_gb: daily,
             monthly_limit_gb: monthly,
+            daily_limit_unit: LimitUnit::Mb,
+            monthly_limit_unit: LimitUnit::Gb,
             scan_devices: false,
             throttle_down_mbps: 10,
             throttle_up_mbps: 5,
@@ -319,10 +340,13 @@ mod tests {
     #[test]
     fn unknown_styles_are_refused() {
         let bad = r#"{"menu_bar_style":"huge","speed_in_bits":true,"daily_limit_gb":0,"monthly_limit_gb":0,
+            "daily_limit_unit":"mb","monthly_limit_unit":"gb",
             "scan_devices":true,"throttle_down_mbps":10,"throttle_up_mbps":5}"#;
         assert!(serde_json::from_str::<Choices>(bad).is_err());
         let good = bad.replace("huge", "icon");
-        assert!(serde_json::from_str::<Choices>(&good).is_ok());
+        let choices = serde_json::from_str::<Choices>(&good).expect("valid");
+        assert_eq!(choices.daily_limit_unit, LimitUnit::Mb);
+        assert!(serde_json::from_str::<Choices>(&good.replace("\"mb\"", "\"tb\"")).is_err());
     }
 
     #[test]

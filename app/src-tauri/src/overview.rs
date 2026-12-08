@@ -4,8 +4,8 @@
 use std::fmt::Display;
 
 use bandwise_core::{
-    AppUsage, Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, format_rate,
-    make_insights,
+    AppUsage, Grain, Insight, InsightInput, NO_END, Store, date_key, format_bytes, format_limit,
+    format_rate, make_insights,
 };
 use chrono::{DateTime, Datelike, Days, NaiveDate, TimeZone};
 use serde::Serialize;
@@ -30,6 +30,8 @@ pub struct Total {
 #[derive(Debug, Serialize)]
 pub struct AppRow {
     pub app: String,
+    pub rx: i64,
+    pub tx: i64,
     pub total: i64,
     pub total_text: String,
 }
@@ -73,6 +75,8 @@ pub fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
         .take(count)
         .map(|app| AppRow {
             app: app.app.clone(),
+            rx: app.rx,
+            tx: app.tx,
             total: app.total(),
             total_text: format_bytes(app.total()),
         })
@@ -86,7 +90,7 @@ pub fn limit_use(month_bytes: i64, monthly_limit_gb: f64) -> Option<LimitUse> {
         LimitUse {
             fraction,
             percent_text: format!("{}%", (fraction * 100.0).round() as i64),
-            limit_text: format!("{} GB", monthly_limit_gb as i64),
+            limit_text: format_limit(monthly_limit_gb),
         }
     })
 }
@@ -262,7 +266,7 @@ mod tests {
         let limit = limited.month_limit.as_ref().expect("limit");
         assert_eq!(
             (limit.percent_text.as_str(), limit.limit_text.as_str()),
-            ("1%", "0 GB")
+            ("1%", "1 MB")
         );
         assert!(format!("{:?}", limited.insights).contains("limit"));
         assert!(!format!("{:?}", overview.insights).contains("limit"));
