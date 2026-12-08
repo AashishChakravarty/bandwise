@@ -1,0 +1,42 @@
+# When a release is published, points the Homebrew tap's cask at it: the new version and the checksum
+# of its .dmg. Needs the secret HOMEBREW_TAP_TOKEN, a token that may write to the tap repository, and
+# the cask to exist there already as Casks/bandwise.rb.
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    name: Update the cask
+    runs-on: ubuntu-latest
+    env:
+      TAP: AashishChakravarty/homebrew-tap
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Point the cask at the new release
+        run: |
+          set -eu
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::notice::No HOMEBREW_TAP_TOKEN secret, so the tap was not updated."
+            exit 0
+          fi
+          version=${TAG#v}
+          curl -fsSL -o app.dmg "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Bandwise_${version}_universal.dmg"
+          checksum=$(sha256sum app.dmg | cut -d' ' -f1)
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP}.git" tap
+          cd tap
+          sed -i -E "s/^  version \".*\"/  version \"${version}\"/; s/^  sha256 \".*\"/  sha256 \"${checksum}\"/" Casks/bandwise.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "The cask already points at ${version}."
+            exit 0
+          fi
+          git commit -q -am "bandwise ${version}"
+          git push -q
