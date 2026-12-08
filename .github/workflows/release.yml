@@ -62,4 +62,6 @@ jobs:
 
             What changed: https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md
           updaterJsonPreferNsis: true
+          # The signatures are inside latest.json, which is where the app reads them.
+          uploadUpdaterSignatures: false
           args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
