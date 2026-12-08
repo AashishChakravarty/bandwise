@@ -30,10 +30,13 @@ const limitInput = () => byId<HTMLInputElement>("budget-limit");
 const unitSelect = () => byId<HTMLSelectElement>("budget-unit");
 const periodInputs = () => [...byId("budget-form").querySelectorAll<HTMLInputElement>("input[type=radio]")];
 
+/** Shows an app's live speed under its name, and in full when the pointer rests on its row. */
 function showRate(target: Element, app: string): void {
   const text = rates.get(app) ?? "Idle";
   if (target.textContent !== text) target.textContent = text;
   target.classList.toggle("idle", !rates.has(app));
+  const row = target.closest<HTMLElement>("a");
+  if (row && row.title !== text) row.title = text;
 }
 
 function renderList(list: AppList, current: string | null): void {
@@ -62,7 +65,6 @@ function renderList(list: AppList, current: string | null): void {
         name.append(mark);
       }
       const rate = element("span", "rate");
-      showRate(rate, row.app);
       const title = document.createElement("span");
       title.append(name, rate);
 
@@ -82,6 +84,7 @@ function renderList(list: AppList, current: string | null): void {
         element("span", "number total", row.total_text),
         share,
       );
+      showRate(rate, row.app);
       return link;
     }),
   );

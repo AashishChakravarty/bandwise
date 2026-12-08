@@ -212,6 +212,16 @@ impl Settings {
         self.throttle_boot = boot;
     }
 
+    /// What hovering over the menu bar item shows: the current rates, whatever the item's style.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn menu_bar_tooltip(&self, down: i64, up: i64) -> String {
+        format!(
+            "Download {} · Upload {}",
+            format_rate(down, self.speed_in_bits),
+            format_rate(up, self.speed_in_bits)
+        )
+    }
+
     /// What the menu bar item shows for the current rates in bytes per second. `today` gives the text
     /// of today's usage and is only asked for by the style that shows it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -379,6 +389,10 @@ mod tests {
         assert_eq!(texts(&settings), ("1.5 GB".to_string(), false));
         settings.menu_bar_style = MenuBarStyle::Icon;
         assert_eq!(texts(&settings), (String::new(), false));
+        assert_eq!(
+            settings.menu_bar_tooltip(250_000, 1_000),
+            "Download 244 KB/s · Upload 1000 B/s"
+        );
     }
 
     #[test]

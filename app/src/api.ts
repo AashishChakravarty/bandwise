@@ -71,6 +71,8 @@ export interface AppRow {
   tx: number;
   total: number;
   total_text: string;
+  rx_text: string;
+  tx_text: string;
 }
 
 export interface LimitUse {

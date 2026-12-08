@@ -273,6 +273,8 @@ const overview: Overview = {
     tx: megabytes * MB * uploaded,
     total: megabytes * MB,
     total_text: `${megabytes} MB`,
+    rx_text: bytes(megabytes * MB * (1 - uploaded)),
+    tx_text: bytes(megabytes * MB * uploaded),
   })),
   insights: [
     { symbol: "calendar", title: "On pace for about 140 GB this month", detail: "16.4 GB used so far, of your 200 GB limit", tone: "good" },

@@ -26,6 +26,9 @@ const CLOSED: Keyframe[] = [{ opacity: 0, transform: "scale(0.95)" }, { opacity:
 const OPEN_MS = 160;
 const CLOSE_MS = 110;
 
+/** Each active app's live speed, for the tooltips of the top apps. */
+let rates = new Map<string, string>();
+
 const stored = localStorage.getItem(PERIOD_KEY) ?? "";
 let period = PERIODS.includes(stored) ? stored : "today";
 
@@ -72,12 +75,23 @@ function render(popover: Popover): void {
       const usage = element("span", "usage");
       usage.append(element("span", "name", app.app), element("span", "amount", app.total_text), bar);
       const row = document.createElement("li");
+      row.dataset.app = app.app;
+      row.dataset.used = `Used: ↓ ${app.rx_text}  ↑ ${app.tx_text}`;
       row.append(appIcon(app.app), usage);
       return row;
     }),
   );
+  showSpeeds();
   byId<HTMLInputElement>("pop-throttle").checked = popover.throttle_on;
   setText("pop-throttle-text", popover.throttle_text);
+}
+
+/** Puts each top app's live speed, and what it downloaded and uploaded in the period, in its row's tooltip. */
+function showSpeeds(): void {
+  for (const row of byId("pop-apps").querySelectorAll<HTMLElement>("li")) {
+    const text = `Now: ${rates.get(row.dataset.app ?? "") ?? "idle"}\n${row.dataset.used}`;
+    if (row.title !== text) row.title = text;
+  }
 }
 
 /** Fetches the stored history; the returned function shows it. */
@@ -90,6 +104,8 @@ export async function load(): Promise<() => void> {
 export async function live(reading: Live): Promise<void> {
   setText("pop-down", reading.down_text);
   setText("pop-up", reading.up_text);
+  rates = new Map(reading.apps.map((app) => [app.app, `↓ ${app.down_text}  ↑ ${app.up_text}`]));
+  showSpeeds();
   setRows(
     "pop-active",
     "pop-active-empty",

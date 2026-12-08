@@ -343,6 +343,13 @@ mod tests {
         assert_eq!(shown.today.tx_text, "1.5 KB");
         assert_eq!(shown.month.total_text, "10.5 KB");
         assert_eq!((shown.apps[0].rx, shown.apps[0].tx), (2048, 1024));
+        assert_eq!(
+            (
+                shown.apps[0].rx_text.as_str(),
+                shown.apps[0].tx_text.as_str()
+            ),
+            ("2.0 KB", "1.0 KB")
+        );
         assert_eq!(shown.month_limit.expect("limit").limit_text, "2 GB");
         assert!(shown.costly.is_none());
         assert_eq!(shown.apps.len(), 2);

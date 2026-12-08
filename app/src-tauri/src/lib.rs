@@ -73,6 +73,9 @@ pub struct AppState {
     /// What the menu bar item shows now, so it is only redrawn when that changes.
     #[cfg(target_os = "macos")]
     menu_bar: Mutex<Option<(settings::MenuBarLabel, bool)>>,
+    /// The text shown on hovering over the menu bar item, so it is only set when it changes.
+    #[cfg(target_os = "macos")]
+    menu_bar_tooltip: Mutex<String>,
     /// The last five minutes of live speed, oldest first.
     history: Mutex<VecDeque<Sample>>,
     problem: Mutex<Option<String>>,
@@ -126,6 +129,8 @@ impl AppState {
             settings_path,
             #[cfg(target_os = "macos")]
             menu_bar: Mutex::new(None),
+            #[cfg(target_os = "macos")]
+            menu_bar_tooltip: Mutex::new(String::new()),
             history: Mutex::new(VecDeque::with_capacity(LIVE_SAMPLES)),
             problem: Mutex::new(None),
             revision: AtomicU64::new(0),
@@ -276,12 +281,24 @@ impl AppState {
     }
 
     /// Draws the menu bar item from the latest reading, in the style chosen in Settings, with the
-    /// hotspot mark while the connection is costly.
+    /// hotspot mark while the connection is costly, and puts the current rates in its tooltip.
     #[cfg(target_os = "macos")]
     fn update_menu_bar(&self) {
         let (down, up) = lock(&self.history)
             .back()
             .map_or((0, 0), |sample| (sample.down, sample.up));
+        let tooltip = lock(&self.settings).menu_bar_tooltip(down, up);
+        let changed = {
+            let mut current = lock(&self.menu_bar_tooltip);
+            let changed = *current != tooltip;
+            if changed {
+                current.clone_from(&tooltip);
+            }
+            changed
+        };
+        if changed && let Some(tray) = self.app.tray_by_id(TRAY_ID) {
+            let _ = tray.set_tooltip(Some(&tooltip));
+        }
         let label = lock(&self.settings).menu_bar_label(down, up, || {
             self.store()
                 .and_then(|store| overview::today_text(&store, Local::now().date_naive()))

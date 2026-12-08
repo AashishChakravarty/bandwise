@@ -34,6 +34,8 @@ pub struct AppRow {
     pub tx: i64,
     pub total: i64,
     pub total_text: String,
+    pub rx_text: String,
+    pub tx_text: String,
 }
 
 /// How far the month's usage is into the monthly limit.
@@ -79,6 +81,8 @@ pub fn app_rows(apps: &[AppUsage], count: usize) -> Vec<AppRow> {
             tx: app.tx,
             total: app.total(),
             total_text: format_bytes(app.total()),
+            rx_text: format_bytes(app.rx),
+            tx_text: format_bytes(app.tx),
         })
         .collect()
 }
