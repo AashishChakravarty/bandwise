@@ -12,6 +12,8 @@ mod charts;
 mod costly;
 mod database;
 mod devices;
+#[cfg(target_os = "macos")]
+mod notify;
 mod overview;
 #[cfg(target_os = "macos")]
 mod popover;
@@ -218,13 +220,18 @@ impl AppState {
             self.save_settings(&settings)
         };
         drop(settings);
-        let shown = due.and_then(|messages| {
-            messages.iter().try_for_each(|body| {
+        let shown = due.and_then(|alerts| {
+            alerts.iter().try_for_each(|alert| {
+                #[cfg(target_os = "macos")]
+                if notify::available() {
+                    notify::send(&alert.text, alert.app.as_deref());
+                    return Ok(());
+                }
                 self.app
                     .notification()
                     .builder()
                     .title("Bandwise")
-                    .body(body)
+                    .body(&alert.text)
                     .show()
                     .map_err(|error| format!("Could not show an alert: {error}"))
             })
@@ -424,15 +431,19 @@ fn hide_popover(app: AppHandle) {
 #[tauri::command(async)]
 fn open_dashboard(app: AppHandle, section: Option<String>) {
     #[cfg(target_os = "macos")]
-    {
-        popover::hide(&app);
-        if let Some(section) = section {
-            let _ = app.emit_to("main", "navigate", section);
-        }
-        show_main_window(&app);
-    }
+    show_dashboard(&app, section);
     #[cfg(not(target_os = "macos"))]
     let _ = (app, section);
+}
+
+/// Closes the popover and shows the dashboard window, at the address `section` if one is given.
+#[cfg(target_os = "macos")]
+fn show_dashboard(app: &AppHandle, section: Option<String>) {
+    popover::hide(app);
+    if let Some(section) = section {
+        let _ = app.emit_to("main", "navigate", section);
+    }
+    show_main_window(app);
 }
 
 /// Quits the app.
@@ -777,6 +788,14 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         popover::build(app)?;
         if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
             show_popover(app);
+        }
+        if notify::available() {
+            // A clicked alert opens the Apps screen, on the app the alert was about if it was about one.
+            let handle = app.clone();
+            notify::start(move |about| {
+                let section = about.map_or_else(|| "apps".to_string(), |name| apps::address(&name));
+                show_dashboard(&handle, Some(section));
+            });
         }
         let watcher = state.clone();
         costly::watch(move |reason| watcher.set_costly(reason));

@@ -235,6 +235,21 @@ pub fn list(
     })
 }
 
+/// The Apps screen's address for one app, written as the interface's own links are: every byte of
+/// the name that is not a letter, a digit or one of `-_.~` is percent-encoded.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn address(app: &str) -> String {
+    let mut address = String::from("apps/");
+    for byte in app.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            address.push(char::from(byte));
+        } else {
+            address.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    address
+}
+
 /// Refuses an app name the interface could not have got from this app.
 pub fn check_app_name(app: &str) -> Result<(), String> {
     if app.is_empty() || app.len() > MAX_APP_NAME {
@@ -436,6 +451,15 @@ mod tests {
         let one_day = custom(day(2026, 12, 1), day(2026, 12, 1));
         let zoom = detail(&temp.store, today, "Zoom", one_day).expect("detail");
         assert_eq!(zoom.total_text, "1.0 MB (1 Dec 2026)");
+    }
+
+    #[test]
+    fn an_apps_address_encodes_what_a_link_would() {
+        assert_eq!(address("Safari"), "apps/Safari");
+        assert_eq!(
+            address("Google Chrome/x%é"),
+            "apps/Google%20Chrome%2Fx%25%C3%A9"
+        );
     }
 
     #[test]

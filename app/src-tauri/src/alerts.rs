@@ -10,13 +10,16 @@ use crate::apps::{BudgetUsage, Span};
 use crate::charts::text;
 use crate::settings::Settings;
 
-/// The notification texts due as of `today`. Marks each as sent: usage alerts in `settings` (which the
+/// A notification that is due: its text and, for a budget alert, the app it is about.
+#[derive(Debug, PartialEq)]
+pub struct Alert {
+    pub text: String,
+    pub app: Option<String>,
+}
+
+/// The notifications due as of `today`. Marks each as sent: usage alerts in `settings` (which the
 /// caller saves when it changed) and budget alerts in the store.
-pub fn due(
-    store: &Store,
-    settings: &mut Settings,
-    today: NaiveDate,
-) -> Result<Vec<String>, String> {
+pub fn due(store: &Store, settings: &mut Settings, today: NaiveDate) -> Result<Vec<Alert>, String> {
     let day = date_key(today);
     let month: String = day.chars().take(7).collect();
     let used = |span: Span| -> Result<i64, String> {
@@ -51,11 +54,14 @@ pub fn due(
         let used = used(span)?;
         if alert_due(used, limit_gb, alerted, period_key) {
             alerted.clone_from(period_key);
-            messages.push(format!(
-                "{label} usage on this device reached {} (limit {}).",
-                format_bytes(used),
-                format_limit(limit_gb)
-            ));
+            messages.push(Alert {
+                text: format!(
+                    "{label} usage on this device reached {} (limit {}).",
+                    format_bytes(used),
+                    format_limit(limit_gb)
+                ),
+                app: None,
+            });
         }
     }
 
@@ -68,17 +74,20 @@ pub fn due(
         store
             .mark_budget_alerted(&passed.budget.app, &passed.period_key)
             .map_err(|error| format!("Could not record a budget alert: {error}"))?;
-        messages.push(format!(
-            "{} used {} {}, over its {} budget.",
-            passed.budget.app,
-            format_bytes(passed.used),
-            if passed.budget.period == Period::Day {
-                "today"
-            } else {
-                "this month"
-            },
-            format_bytes(passed.budget.limit_bytes)
-        ));
+        messages.push(Alert {
+            text: format!(
+                "{} used {} {}, over its {} budget.",
+                passed.budget.app,
+                format_bytes(passed.used),
+                if passed.budget.period == Period::Day {
+                    "today"
+                } else {
+                    "this month"
+                },
+                format_bytes(passed.budget.limit_bytes)
+            ),
+            app: Some(passed.budget.app.clone()),
+        });
     }
     Ok(messages)
 }
@@ -88,6 +97,13 @@ mod tests {
     use super::*;
     use crate::apps::set_budget;
     use crate::charts::tests::{TempStore, day};
+
+    fn alert(text: &str, app: Option<&str>) -> Alert {
+        Alert {
+            text: text.to_string(),
+            app: app.map(str::to_string),
+        }
+    }
 
     #[test]
     fn usage_alerts_fire_once_per_period() {
@@ -104,7 +120,10 @@ mod tests {
         let first = due(&temp.store, &mut settings, today).expect("alerts");
         assert_eq!(
             first,
-            ["Daily usage on this device reached 3.0 GB (limit 2.5 GB)."]
+            [alert(
+                "Daily usage on this device reached 3.0 GB (limit 2.5 GB).",
+                None
+            )]
         );
         assert_eq!(settings.daily_alerted, "2026-12-04");
         assert_eq!(settings.monthly_alerted, "");
@@ -118,14 +137,17 @@ mod tests {
         let second = due(&temp.store, &mut settings, today).expect("alerts");
         assert_eq!(
             second,
-            ["Monthly usage on this device reached 10.0 GB (limit 10 GB)."]
+            [alert(
+                "Monthly usage on this device reached 10.0 GB (limit 10 GB).",
+                None
+            )]
         );
         assert_eq!(settings.monthly_alerted, "2026-12");
 
         temp.add("2026-12-05 00", "Mail", 3 << 30, 0);
         let next_day = due(&temp.store, &mut settings, day(2026, 12, 5)).expect("alerts");
         assert_eq!(next_day.len(), 1);
-        assert!(next_day[0].starts_with("Daily"));
+        assert!(next_day[0].text.starts_with("Daily"));
 
         let mut off = Settings::default();
         assert!(
@@ -149,7 +171,10 @@ mod tests {
         let first = due(&temp.store, &mut settings, today).expect("alerts");
         assert_eq!(
             first,
-            ["Safari used 20.0 MB today, over its 10.2 MB budget."]
+            [alert(
+                "Safari used 20.0 MB today, over its 10.2 MB budget.",
+                Some("Safari")
+            )]
         );
         let alerted = |app: &str| {
             let budgets = temp.store.budgets().expect("budgets");
@@ -172,7 +197,10 @@ mod tests {
         let second = due(&temp.store, &mut settings, today).expect("alerts");
         assert_eq!(
             second,
-            ["Mail used 11.0 MB this month, over its 10.2 MB budget."]
+            [alert(
+                "Mail used 11.0 MB this month, over its 10.2 MB budget.",
+                Some("Mail")
+            )]
         );
         assert_eq!(alerted("Mail"), "2026-12");
     }
