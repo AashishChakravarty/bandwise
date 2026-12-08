@@ -227,9 +227,9 @@ function detail(name: unknown): Detail {
     hourly: hourly(scale, NOW_HOUR - 1),
     budget:
       app === "Dropbox"
-        ? { period: "day", limit_gb: 0.5, progress_text: "553 MB of 512 MB today", fraction: 1, over: true }
+        ? { period: "day", limit: 512, unit: "mb", progress_text: "553 MB of 512 MB today", fraction: 1, over: true }
         : app === "Google Chrome"
-          ? { period: "month", limit_gb: 40, progress_text: "14.2 GB of 40.0 GB this month", fraction: 0.355, over: false }
+          ? { period: "month", limit: 40, unit: "gb", progress_text: "14.2 GB of 40.0 GB this month", fraction: 0.355, over: false }
           : null,
   };
 }

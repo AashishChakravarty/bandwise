@@ -519,6 +519,8 @@
     }
 
     .unit-field .popup select {
+      background: none;
+      box-shadow: none;
       color: inherit;
     }
 

@@ -3,14 +3,15 @@
 
 use std::collections::HashMap;
 
-use bandwise_core::{AppBudget, NO_END, Period, Store, date_key, format_bytes};
+use bandwise_core::{AppBudget, NO_END, Period, Store, date_key, format_bytes, limit_in_megabytes};
 use chrono::{Datelike, Days, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 use crate::charts::{self, Chart, next_day, text};
-use crate::settings::MAX_LIMIT_GB;
+use crate::settings::{LimitUnit, MAX_LIMIT_GB};
 
-const MIN_BUDGET_GB: f64 = 0.01;
+/// The smallest budget, one megabyte.
+const MIN_BUDGET_GB: f64 = 1.0 / 1024.0;
 const MAX_APP_NAME: usize = 255;
 const GIGABYTE: f64 = (1u64 << 30) as f64;
 
@@ -103,7 +104,9 @@ pub struct AppList {
 #[derive(Debug, Serialize)]
 pub struct BudgetView {
     pub period: &'static str,
-    pub limit_gb: f64,
+    /// The limit in `unit`, the unit it reads best in, to two decimals.
+    pub limit: f64,
+    pub unit: LimitUnit,
     pub progress_text: String,
     /// Used bytes over the limit, capped at 1.
     pub fraction: f64,
@@ -254,9 +257,16 @@ pub fn detail(store: &Store, today: NaiveDate, app: &str, span: Span) -> Result<
     let budget = match budgets.iter().find(|budget| budget.app == app) {
         Some(budget) => {
             let used = BudgetUsage::load(store, today)?.used(budget);
+            let limit_gb = budget.limit_bytes as f64 / GIGABYTE;
+            let megabytes = limit_in_megabytes(limit_gb);
             Some(BudgetView {
                 period: budget.period.as_str(),
-                limit_gb: budget.limit_bytes as f64 / GIGABYTE,
+                limit: (limit_gb * if megabytes { 1024.0 } else { 1.0 } * 100.0).round() / 100.0,
+                unit: if megabytes {
+                    LimitUnit::Mb
+                } else {
+                    LimitUnit::Gb
+                },
                 progress_text: format!(
                     "{} of {} {}",
                     format_bytes(used),
@@ -285,12 +295,12 @@ pub fn detail(store: &Store, today: NaiveDate, app: &str, span: Span) -> Result<
 }
 
 /// Saves a budget after checking it: the app must have recorded usage, the period must be `day` or
-/// `month`, and the limit must be 0.01 to 1,000,000 GB.
+/// `month`, and the limit must be 1 MB to 1,000,000 GB.
 pub fn set_budget(store: &Store, app: &str, period: &str, limit_gb: f64) -> Result<(), String> {
     check_app_name(app)?;
     let period = Period::parse(period).ok_or("A budget is per day or per month.")?;
     if !(MIN_BUDGET_GB..=MAX_LIMIT_GB).contains(&limit_gb) {
-        return Err("Enter 0.01 to 1,000,000 GB.".to_string());
+        return Err("Enter 1 MB to 1,000,000 GB.".to_string());
     }
     let known = store
         .usage_by_app("", NO_END, false)
@@ -452,7 +462,7 @@ mod tests {
         let temp = sample();
         let set = |app: &str, period: &str, gb: f64| set_budget(&temp.store, app, period, gb);
         assert!(set("Safari", "week", 1.0).is_err());
-        assert!(set("Safari", "day", 0.009).is_err());
+        assert!(set("Safari", "day", 0.0009).is_err());
         assert!(set("Safari", "day", 1_000_000.1).is_err());
         assert!(set("Safari", "day", f64::NAN).is_err());
         assert!(set("Safari", "day", f64::INFINITY).is_err());
@@ -462,7 +472,8 @@ mod tests {
         assert!(temp.store.budgets().expect("budgets").is_empty());
 
         set("Safari", "month", 1_000_000.0).expect("largest budget");
-        set("Safari", "day", 0.01).expect("smallest budget");
+        set("Safari", "day", 1.0 / 1024.0).expect("smallest budget, 1 MB");
+        set("Safari", "day", 0.01).expect("a budget in megabytes");
         let budgets = temp.store.budgets().expect("budgets");
         assert_eq!(budgets.len(), 1);
         assert_eq!(budgets[0].limit_bytes, 10_737_418);
@@ -499,7 +510,12 @@ mod tests {
         assert_eq!(budget.period, "month");
         assert_eq!(budget.progress_text, "4.0 MB of 10.2 MB this month");
         assert!(!budget.over);
-        assert!((budget.limit_gb - 0.01).abs() < 1e-6);
+        assert_eq!((budget.limit, budget.unit), (10.24, LimitUnit::Mb));
+        set_budget(&temp.store, "Safari", "month", 2.5).expect("budget");
+        let whole = detail(&temp.store, today, "Safari", Span::Today).expect("detail");
+        let budget = whole.budget.expect("budget");
+        assert_eq!((budget.limit, budget.unit), (2.5, LimitUnit::Gb));
+        set_budget(&temp.store, "Safari", "month", 0.01).expect("budget");
 
         temp.add("2026-12-02 10", "Safari", 7 << 20, 0);
         let over = detail(&temp.store, today, "Safari", Span::Today).expect("detail");

@@ -8,7 +8,8 @@ import { seriesChart } from "./charts";
 import { byId, changed, choiceGroup, element, setText, wideDesktop } from "./dom";
 import { appIcon, symbol } from "./pictures";
 
-const MIN_BUDGET_GB = 0.01;
+const MB_PER_GB = 1024;
+const MIN_BUDGET_GB = 1 / MB_PER_GB;
 const MAX_BUDGET_GB = 1_000_000;
 
 let period = "week";
@@ -26,6 +27,7 @@ let reloadScreen = (): void => {};
 const span = () => (period === "custom" ? { custom: range } : period);
 const rangeInputs = () => [byId<HTMLInputElement>("apps-from"), byId<HTMLInputElement>("apps-to")];
 const limitInput = () => byId<HTMLInputElement>("budget-limit");
+const unitSelect = () => byId<HTMLSelectElement>("budget-unit");
 const periodInputs = () => [...byId("budget-form").querySelectorAll<HTMLInputElement>("input[type=radio]")];
 
 function showRate(target: Element, app: string): void {
@@ -88,9 +90,10 @@ function renderList(list: AppList, current: string | null): void {
   }
 }
 
+/** The limit typed in the budget editor, in gigabytes, or nothing when it is out of range. */
 function budgetLimit(): number | null {
-  const value = Number(limitInput().value);
-  return limitInput().value.trim() !== "" && value >= MIN_BUDGET_GB && value <= MAX_BUDGET_GB ? value : null;
+  const gigabytes = Number(limitInput().value) / (unitSelect().value === "mb" ? MB_PER_GB : 1);
+  return limitInput().value.trim() !== "" && gigabytes >= MIN_BUDGET_GB && gigabytes <= MAX_BUDGET_GB ? gigabytes : null;
 }
 
 function checkBudget(): void {
@@ -132,9 +135,10 @@ function renderDetail(detail: Detail | null): void {
   setText("budget-save", budget ? "Update" : "Set Budget");
   byId("budget-remove").hidden = budget === null;
   // The draft is only reset for another app or a changed budget, so a refresh never undoes typing.
-  if (!changed(byId("budget-form"), [detail.app, budget?.period, budget?.limit_gb])) return;
+  if (!changed(byId("budget-form"), [detail.app, budget?.period, budget?.limit, budget?.unit])) return;
   for (const input of periodInputs()) input.checked = input.value === (budget?.period ?? "day");
-  limitInput().value = String(budget ? Math.round(budget.limit_gb * 100) / 100 : 1);
+  limitInput().value = String(budget?.limit ?? 1);
+  unitSelect().value = budget?.unit ?? "gb";
   checkBudget();
 }
 
@@ -205,6 +209,7 @@ export function init(reload: () => void): void {
     reload();
   });
   limitInput().addEventListener("input", checkBudget);
+  unitSelect().addEventListener("change", checkBudget);
   byId("budget-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const limit = budgetLimit();

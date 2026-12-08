@@ -172,6 +172,11 @@ fn formats_limits_in_the_unit_that_reads_best() {
     assert_eq!(format_limit(1500.0 / 1024.0), "1500 MB");
     assert_eq!(format_limit(2048.0 / 1024.0), "2 GB");
     assert_eq!(format_limit(0.5 / 1024.0), "0.5 MB");
+    assert_eq!(format_limit(0.5), "512 MB");
+    assert!(!limit_in_megabytes(40.0));
+    assert!(!limit_in_megabytes(2.5));
+    assert!(limit_in_megabytes(0.5));
+    assert!(limit_in_megabytes(1500.0 / 1024.0));
 }
 
 #[test]

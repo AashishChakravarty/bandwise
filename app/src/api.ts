@@ -104,7 +104,9 @@ export interface AppList {
 
 export interface Budget {
   period: "day" | "month";
-  limit_gb: number;
+  /** The limit in `unit`. */
+  limit: number;
+  unit: "gb" | "mb";
   progress_text: string;
   fraction: number;
   over: boolean;
