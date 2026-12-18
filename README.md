@@ -7,6 +7,8 @@ speed and records how much data each app uses, hour by hour, with charts and pla
 
 Everything stays on your device. There is no account, no analytics and no server.
 
+Website: [aashishchakravarty.github.io/bandwise](https://aashishchakravarty.github.io/bandwise/)
+
 ![Overview: daily totals, live speed, the last 30 days and insights](docs/screenshots/overview.png)
 
 It is built with [Tauri 2](https://tauri.app): a Rust engine and an interface in TypeScript, shared by
@@ -69,7 +71,7 @@ On a Mac you can also install it from a terminal with one command, which downloa
 into Applications and opens it:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AashishChakravarty/bandwise/main/install.sh | sh
+curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh
 ```
 
 The first time you open a copy downloaded with a browser, the system warns that the app is unsigned:

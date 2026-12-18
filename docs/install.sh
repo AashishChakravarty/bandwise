@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs the latest Bandwise release on a Mac:
-#   curl -fsSL https://raw.githubusercontent.com/AashishChakravarty/bandwise/main/install.sh | sh
+#   curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh
 # It puts Bandwise.app in /Applications, or in ~/Applications when that folder needs an administrator,
 # and never uses sudo. BANDWISE_DIR=<folder> installs it somewhere else.
 set -eu

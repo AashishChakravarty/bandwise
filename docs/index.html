@@ -1,0 +1,1029 @@
+<!doctype html>
+<!--
+  The project's public page. GitHub Pages serves this folder as it is: one file, no build step, and
+  nothing loaded from another site except the latest release's details from GitHub.
+  The small icons are Fluent UI System Icons (MIT licence, see app/public/icons/LICENSE).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bandwise: free internet usage monitor for Mac and Windows</title>
+<meta name="description" content="Free, open-source network monitor for Mac and Windows. See live internet speed in the menu bar and how much data each app uses. Your data stays on your device.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://aashishchakravarty.github.io/bandwise/">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bandwise">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Bandwise: see where your internet goes">
+<meta property="og:description" content="A free, open-source app for Mac and Windows that shows your live speed and how much data each app uses. Everything stays on your device.">
+<meta property="og:url" content="https://aashishchakravarty.github.io/bandwise/">
+<meta property="og:image" content="https://aashishchakravarty.github.io/bandwise/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bandwise's menu bar popover, showing live speed, today's total and the apps using the most data">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bandwise: see where your internet goes">
+<meta name="twitter:description" content="A free, open-source app for Mac and Windows that shows your live speed and how much data each app uses. Everything stays on your device.">
+<meta name="twitter:image" content="https://aashishchakravarty.github.io/bandwise/social.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://aashishchakravarty.github.io/bandwise/#site",
+      "url": "https://aashishchakravarty.github.io/bandwise/",
+      "name": "Bandwise",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://aashishchakravarty.github.io/bandwise/#app",
+      "name": "Bandwise",
+      "description": "A free, open-source internet usage monitor for Mac and Windows. It shows your live download and upload speed and records how much data each app uses, hour by hour. Everything stays on your device.",
+      "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Network monitor",
+      "operatingSystem": "macOS 12 or later, Windows 10, Windows 11",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://aashishchakravarty.github.io/bandwise/",
+      "downloadUrl": "https://github.com/AashishChakravarty/bandwise/releases/latest",
+      "installUrl": "https://github.com/AashishChakravarty/bandwise/releases/latest",
+      "sameAs": "https://github.com/AashishChakravarty/bandwise",
+      "image": "https://aashishchakravarty.github.io/bandwise/social.jpg",
+      "screenshot": [
+        "https://aashishchakravarty.github.io/bandwise/screenshots/overview.png",
+        "https://aashishchakravarty.github.io/bandwise/screenshots/apps.png",
+        "https://aashishchakravarty.github.io/bandwise/screenshots/popover.png"
+      ],
+      "featureList": [
+        "Live download and upload speed in the Mac menu bar",
+        "Data usage per app, by hour, day and month",
+        "Daily and monthly data budgets for each app",
+        "Usage alerts and a monthly forecast",
+        "Hourly activity and a weekly heatmap",
+        "Speed tests and a speed limit on a Mac",
+        "No account, no analytics, no server"
+      ],
+      "author": { "@type": "Person", "name": "Aashish Chakravarty", "url": "https://github.com/AashishChakravarty" }
+    }
+  ]
+}
+</script>
+<script>document.documentElement.classList.add("js", "motion");</script>
+<style>
+  @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+  :root {
+    color-scheme: light dark;
+    --page: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --secondary: #5f5f66;
+    --line: #e3e3e8;
+    --track: #ececf0;
+    --download: #257de0;
+    --upload: #f47230;
+    --good: #1a7f37;
+    --link: #1763bd;
+    --bar: rgb(245 245 247 / 0.72);
+    --shadow: rgb(0 0 0 / 0.2);
+    --glow: 0.3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1c1c1e;
+      --card: #2a2a2d;
+      --text: #f5f5f7;
+      --secondary: #a9a9b2;
+      --line: #3a3a3e;
+      --track: #3a3a3e;
+      --download: #338ced;
+      --upload: #e76624;
+      --good: #4cc36a;
+      --link: #6aabf1;
+      --bar: rgb(28 28 30 / 0.72);
+      --shadow: rgb(0 0 0 / 0.6);
+      --glow: 0.34;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    overflow-x: clip;
+    background: var(--page);
+    color: var(--text);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--link); text-underline-offset: 0.15em; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 6px; }
+  img { display: block; max-width: 100%; height: auto; }
+  svg { display: block; }
+  h1, h2, h3, p, ul, figure { margin: 0; }
+  ul { padding: 0; list-style: none; }
+
+  /* The site header: a glass bar that floats below the top edge. */
+  .site {
+    position: sticky;
+    top: 12px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: min(1012px, 100% - 32px);
+    height: 60px;
+    margin: 12px auto 0;
+    padding: 0 11px 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 19px;
+    background: var(--bar);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    backdrop-filter: saturate(180%) blur(22px);
+    box-shadow: 0 14px 34px -22px var(--shadow);
+  }
+  .site a { color: var(--secondary); font-size: 15px; font-weight: 500; text-decoration: none; }
+  .site .brand { display: flex; align-items: center; gap: 10px; margin-right: 16px; color: var(--text); font-size: 18px; font-weight: 750; letter-spacing: -0.015em; }
+  .site .brand img { width: 30px; height: 30px; }
+  .site nav { display: flex; gap: 2px; margin-right: auto; }
+  .site nav a { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; transition: background 0.2s, color 0.2s; }
+  .site nav a:hover { background: var(--track); color: var(--text); }
+
+  /* The app's menu bar item, with live sample speeds. Its popover is open at the top of the page. */
+  .meter-place { position: relative; }
+  .meter {
+    display: block;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .meter:hover, .meter[aria-expanded="true"] { background: var(--track); }
+  .meter:disabled { cursor: default; background: none; }
+  .rates { display: grid; width: 72px; font-size: 10.5px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .rates span { display: flex; justify-content: space-between; }
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 50%;
+    width: 340px;
+    translate: -50% 0;
+    transform-origin: 50% 0;
+    opacity: 0;
+    transform: scale(0.94) translateY(-8px);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.22s, transform 0.3s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s 0.3s;
+  }
+  .dropdown img { max-width: none; width: 100%; }
+  .meter[aria-expanded="true"] + .dropdown {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+    animation: open 0.5s cubic-bezier(0.2, 1.25, 0.35, 1) 0.85s backwards;
+  }
+  html:not(.js) .dropdown { display: none; }
+  .site svg { width: 17px; height: 17px; fill: currentColor; }
+  .site .get {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    margin-left: 6px;
+    padding: 0 16px 0 12px;
+    border-radius: 11px;
+    background: linear-gradient(#1f6fd6, #165db3);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+    color: #fff;
+    font-weight: 650;
+    transition: transform 0.2s;
+  }
+  .site .get:hover { transform: translateY(-1px); }
+
+  main { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  section { margin-top: clamp(88px, 12vw, 144px); scroll-margin-top: 64px; }
+  h2 { font-size: clamp(1.9rem, 4.4vw, 2.9rem); font-weight: 780; line-height: 1.06; letter-spacing: -0.03em; }
+  section p { max-width: 38em; margin-top: 16px; color: var(--secondary); }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 30px 40px;
+    align-items: start;
+    margin-top: 0;
+  }
+  .aurora {
+    position: absolute;
+    z-index: -1;
+    top: -84px;
+    left: 50%;
+    width: 100vw;
+    height: 850px;
+    translate: -50% 0;
+    overflow: hidden;
+    pointer-events: none;
+    background-image: radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(#000 30%, transparent);
+    mask-image: linear-gradient(#000 30%, transparent);
+  }
+  .aurora::before, .aurora::after {
+    content: "";
+    position: absolute;
+    width: min(46vw, 700px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    filter: blur(96px);
+  }
+  .aurora::before { left: 4%; top: -34%; background: var(--download); opacity: var(--glow); animation: drift 17s ease-in-out infinite alternate; }
+  .aurora::after { right: 2%; top: -22%; background: var(--upload); opacity: calc(var(--glow) * 0.75); animation: drift 21s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform: translate(9vw, 70px) scale(1.18); } }
+
+  .hero-text { grid-column: 1; grid-row: 1; padding-top: clamp(56px, 9vw, 104px); }
+  /* Holds the space the header's dropdown hangs over, so the row below the headline starts under it. */
+  .hero::before { content: ""; grid-column: 2; grid-row: 1; aspect-ratio: 408 / 781; }
+  h1 {
+    max-width: 11ch;
+    font-size: clamp(2.75rem, 8.5vw, 5.4rem);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+  }
+  h1 span { display: inline-block; }
+  .lede { max-width: 31em; margin-top: 26px; font-size: 1.25rem; line-height: 1.45; }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .rise { animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 75ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(7px); } }
+  .landed .rise, .landed .dropdown { animation: none !important; }
+  .frozen * { transition: none !important; }
+
+  .downloads { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; scroll-margin-top: 40vh; }
+  .button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 24px 12px 16px;
+    border-radius: 14px;
+    background: linear-gradient(#1f6fd6, #165db3);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 26px -10px rgb(23 99 189 / 0.75);
+    color: #fff;
+    font-weight: 650;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .button:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 16px 30px -10px rgb(23 99 189 / 0.85); }
+  .button svg { flex: none; width: 24px; height: 24px; fill: currentColor; transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .button:hover svg { transform: translateY(3px); }
+  .button span { display: flex; flex-direction: column; }
+  .button small { font-size: 13px; font-weight: 400; color: rgb(255 255 255 / 0.86); }
+  .fine { margin-top: 14px; font-size: 14px; }
+
+  .terminal { grid-column: 1 / -1; font-size: 15px; }
+  .command {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 8px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background:
+      linear-gradient(var(--card), var(--card)) padding-box,
+      conic-gradient(from var(--turn), var(--line) 0 64%, var(--download) 78%, var(--upload) 90%, var(--line) 100%) border-box;
+    animation: turn 6s linear infinite;
+  }
+  @keyframes turn { to { --turn: 360deg; } }
+  .command code {
+    padding: 13px 4px 13px 16px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    white-space: nowrap;
+    color: var(--text);
+    font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+  .command button {
+    display: none;
+    flex: none;
+    margin: 0 6px;
+    padding: 7px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--secondary);
+    cursor: pointer;
+  }
+  .js .command button { display: block; }
+  .command button:hover { background: var(--track); color: var(--text); }
+  .command button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .command button .tick, .command button.done .sheets { display: none; }
+  .command button.done .tick { display: block; stroke: var(--good); }
+
+  @keyframes open { from { opacity: 0; transform: scale(0.9) translateY(-10px); } }
+
+  /* The first screenshot straightens up as it scrolls into view. */
+  .stage { position: relative; margin-top: clamp(56px, 8vw, 88px); perspective: 1700px; }
+  .stage::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 14% 6% -3%;
+    background: linear-gradient(90deg, var(--download), var(--upload));
+    filter: blur(80px);
+    opacity: var(--glow);
+  }
+  .window, .shot { display: block; }
+  .window img, .shot img { border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 70px -30px var(--shadow); }
+  .window { transform-origin: 50% 100%; }
+  @keyframes straighten { from { transform: rotateX(24deg) scale(0.9); opacity: 0.5; } }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .window { animation: straighten linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+    }
+  }
+  .motion .shot { opacity: 0; transform: translateY(28px) scale(0.97); transition: opacity 0.8s, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .motion .shot.seen { opacity: 1; transform: none; }
+  figcaption { margin-top: 12px; font-size: 14px; color: var(--secondary); }
+
+  /* What it shows: a grid of cells, each with a small moving picture of the feature. */
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 44px; }
+  .cell {
+    display: flex;
+    flex-direction: column;
+    grid-column: span 4;
+    padding: 24px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--card);
+  }
+  .w7 { grid-column: span 7; }
+  .w5 { grid-column: span 5; }
+  .w3 { grid-column: span 3; }
+  .art { display: grid; place-items: center; height: 172px; margin-bottom: 22px; }
+  html:not(.js) .drawn { display: none; }
+  .cell h3 { display: flex; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 650; }
+  .cell h3 svg { flex: none; width: 20px; height: 20px; fill: var(--link); }
+  .cell p { margin-top: 6px; font-size: 15.5px; }
+
+  .live .art { position: relative; display: block; height: 196px; margin: -24px -24px 22px; }
+  .legend { position: absolute; top: 20px; left: 24px; display: flex; gap: 22px; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .legend i, .rates i { font-style: normal; }
+  .down-mark { color: var(--download); }
+  .up-mark { color: var(--upload); }
+  #graph { width: 100%; height: 100%; }
+  #graph polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  #line-down { stroke: var(--download); }
+  #line-up { stroke: var(--upload); }
+  #area { fill: url(#fade); }
+  #fade stop { stop-color: var(--download); }
+
+  .apps { display: grid; gap: 14px; width: 100%; font-size: 13.5px; }
+  .apps li { display: grid; grid-template-columns: 7.4em 1fr 4.2em; align-items: center; gap: 12px; }
+  .apps b { color: var(--secondary); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+  .usage { height: 6px; overflow: hidden; border-radius: 3px; background: var(--track); }
+  .usage span { display: flex; height: 100%; transform-origin: 0 50%; }
+  .usage i { background: var(--download); }
+  .usage i + i { background: var(--upload); }
+  .motion .usage span { transform: scaleX(0); transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 90ms + 100ms); }
+  .motion .seen .usage span { transform: none; }
+
+  .heat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; width: 100%; }
+  .heat i { aspect-ratio: 1; border-radius: 3px; background: var(--download); opacity: var(--v); }
+  .motion .heat i { opacity: 0; transform: scale(0.3); transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); transition-delay: calc(var(--c) * 24ms); }
+  .motion .seen .heat i { opacity: var(--v); transform: none; }
+
+  .ring { position: relative; width: 136px; height: 136px; }
+  .ring svg { width: 100%; height: 100%; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-linecap: round; }
+  .ring circle { stroke-width: 10; }
+  .track { stroke: var(--track); }
+  .ring .value { stroke: var(--download); stroke-dasharray: 100; stroke-dashoffset: 64.5; }
+  .motion .ring .value { stroke-dashoffset: 100; transition: stroke-dashoffset 1.5s cubic-bezier(0.3, 0.7, 0.2, 1) 0.15s; }
+  .motion .seen .ring .value { stroke-dashoffset: 64.5; }
+  .ring div { position: absolute; inset: 0; display: grid; place-content: center; color: var(--secondary); font-size: 12px; line-height: 1.25; text-align: center; }
+  .ring b { display: block; color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -0.02em; }
+
+  .note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    max-width: 330px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--page);
+    box-shadow: 0 14px 30px -16px var(--shadow);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .note img { flex: none; width: 34px; height: 34px; }
+  .note b { display: block; font-weight: 650; }
+  .note span { color: var(--secondary); }
+  .motion .note { opacity: 0; transform: translateX(56px); transition: opacity 0.5s 0.25s, transform 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) 0.25s; }
+  .motion .seen .note { opacity: 1; transform: none; }
+  .notes { display: grid; gap: 10px; width: 100%; max-width: 430px; }
+  .notes .note { max-width: none; }
+  .motion .notes .note + .note { transition-delay: 0.55s; }
+
+  .insights { display: grid; gap: 14px; width: 100%; font-size: 13.5px; line-height: 1.35; }
+  .insights li { display: flex; gap: 10px; }
+  .insights svg { flex: none; width: 20px; height: 20px; fill: var(--download); }
+  .insights b { display: block; font-weight: 600; }
+  .insights span { color: var(--secondary); font-size: 12.5px; }
+  .motion .insights li { opacity: 0; transform: translateY(10px); transition: opacity 0.6s, transform 0.6s; transition-delay: calc(var(--i) * 140ms + 100ms); }
+  .motion .seen .insights li { opacity: 1; transform: none; }
+
+
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 32px; margin-top: 56px; }
+
+  /* On a Mac */
+  .tour { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: center; margin-top: 44px; }
+  .picks { display: grid; gap: 10px; }
+  .picks button {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding: 16px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background: none;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 15.5px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  }
+  .picks button:hover { background: color-mix(in srgb, var(--card) 55%, transparent); }
+  .picks button[aria-pressed="true"] { border-color: var(--line); background: var(--card); box-shadow: 0 16px 32px -24px var(--shadow); }
+  .picks strong { display: block; margin-bottom: 2px; color: var(--text); font-size: 17px; font-weight: 650; }
+  .picks code { font-size: 0.92em; }
+  .picks button::after { content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: var(--download); transform: scaleX(0); transform-origin: 0 50%; }
+  .playing .picks button[aria-pressed="true"]::after { animation: fill 7s linear forwards; }
+  @keyframes fill { to { transform: scaleX(1); } }
+  .views { position: relative; aspect-ratio: 4 / 3; }
+  .view { position: absolute; inset: 0; opacity: 0; transform: scale(0.985); transition: opacity 0.5s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .view.on { opacity: 1; transform: none; }
+  .view img { width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 70px -30px var(--shadow); }
+  .view.part {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background:
+      radial-gradient(60% 80% at 20% 0%, color-mix(in srgb, var(--download) 22%, transparent), transparent),
+      radial-gradient(60% 80% at 85% 100%, color-mix(in srgb, var(--upload) 20%, transparent), transparent),
+      var(--card);
+  }
+  .view.part picture { display: contents; }
+  .view.part img {
+    width: 88%;
+    height: auto;
+    margin-top: 4%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-mask-image: linear-gradient(#000 50%, transparent 66%);
+    mask-image: linear-gradient(#000 50%, transparent 66%);
+  }
+  .mac { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 44px; }
+  .mac .popover { display: none; }
+  .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 26px 40px; }
+  .more li { display: flex; gap: 14px; color: var(--secondary); font-size: 16px; }
+  .more strong { color: var(--text); font-weight: 650; }
+  .more code { font-size: 0.92em; }
+  .tile { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--download) 14%, transparent); }
+  .tile svg { width: 21px; height: 21px; fill: var(--link); }
+
+  .windows .shot { margin-top: 40px; }
+  .faq { max-width: 46em; margin-top: 32px; border-top: 1px solid var(--line); }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; font-weight: 650; cursor: pointer; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary svg { flex: none; width: 18px; height: 18px; fill: var(--secondary); transition: transform 0.25s; }
+  .faq details[open] summary svg { transform: rotate(180deg); }
+  .faq p { margin: 0 0 20px; }
+  .faq details[open] p { animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+  .cta {
+    position: relative;
+    isolation: isolate;
+    padding: clamp(44px, 7vw, 76px) 24px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--card);
+    text-align: center;
+  }
+  .cta::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+      radial-gradient(42% 70% at 22% 0%, color-mix(in srgb, var(--download) 26%, transparent), transparent),
+      radial-gradient(42% 70% at 80% 100%, color-mix(in srgb, var(--upload) 22%, transparent), transparent);
+  }
+  .cta p { margin-inline: auto; }
+  .cta .downloads { justify-content: center; text-align: left; }
+
+  footer {
+    max-width: 1060px;
+    margin: clamp(72px, 11vw, 128px) auto 0;
+    padding: 28px 24px 56px;
+    border-top: 1px solid var(--line);
+    color: var(--secondary);
+    font-size: 14px;
+  }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+
+  @media (max-width: 920px) {
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .dropdown, .hero::before { display: none; }
+    .tour { grid-template-columns: minmax(0, 1fr); }
+    .mac .popover { display: block; max-width: 340px; margin: 0 auto; }
+    .cell, .w7, .w5, .w3 { grid-column: span 6; }
+  }
+  @media (max-width: 680px) {
+  }
+  @media (max-width: 760px) {
+    .site nav { display: none; }
+    .site .brand { margin-right: auto; }
+  }
+  @media (max-width: 460px) {
+    .site .get { padding: 0 10px; }
+    .site .get span { display: none; }
+    .cell, .w7, .w5, .w3 { grid-column: span 12; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <a class="brand" href="#top"><img src="icon.png" alt="" width="30" height="30">Bandwise</a>
+  <nav aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#mac">Mac</a>
+    <a href="#windows">Windows</a>
+    <a href="https://github.com/AashishChakravarty/bandwise">GitHub<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.85 7.14A.5.5 0 0 0 12.5 7h-5a.5.5 0 0 0 0 1h3.8l-4.15 4.15a.5.5 0 0 0 .7.7L12 8.71v3.79a.5.5 0 0 0 1 0v-5a.5.5 0 0 0-.14-.35M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m7 8a7 7 0 1 0-14 0 7 7 0 0 0 14 0"/></svg></a>
+  </nav>
+  <div class="meter-place">
+    <button type="button" class="meter" id="meter" aria-expanded="true" aria-controls="dropdown"
+      aria-label="Sample speeds, the way Bandwise shows them in the menu bar. Show or hide its popover.">
+      <span class="rates" aria-hidden="true">
+        <span><i class="up-mark">↑</i><b data-rate="up">610 KB/s</b></span>
+        <span><i class="down-mark">↓</i><b data-rate="down">1.2 MB/s</b></span>
+      </span>
+    </button>
+    <picture class="dropdown" id="dropdown">
+      <source srcset="screenshots/popover-dark.webp" media="(prefers-color-scheme: dark)">
+      <img src="screenshots/popover-light.webp" width="408" height="781"
+        alt="The menu bar popover: live speed, today's and this month's totals and the top apps">
+    </picture>
+  </div>
+  <a class="get" href="#download" aria-label="Download"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.87 10.84a.5.5 0 1 0-.74-.68l-5.63 6.17V2.5a.5.5 0 0 0-1 0v13.83l-5.63-6.17a.5.5 0 0 0-.74.68l6.31 6.91a.75.75 0 0 0 1.11 0z"/></svg><span>Download</span></a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="aurora" aria-hidden="true"></div>
+    <div class="hero-text">
+      <h1><span class="rise" style="--i:0">See</span> <span class="rise" style="--i:1">where</span>
+        <span class="rise" style="--i:2">your</span> <span class="rise" style="--i:3">internet</span>
+        <span class="rise" style="--i:4">goes.</span></h1>
+      <p class="lede rise" style="--i:6">Bandwise is a free, open-source internet usage monitor for Mac and
+        Windows. It shows your live download and upload speed and records how much data each app uses, hour
+        by hour. <strong>Everything stays on your device:</strong> there is no
+        account, no analytics and no server.</p>
+
+      <div class="downloads rise" id="download" style="--i:8">
+        <a class="button" data-file=".dmg" href="https://github.com/AashishChakravarty/bandwise/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.87 10.84a.5.5 0 1 0-.74-.68l-5.63 6.17V2.5a.5.5 0 0 0-1 0v13.83l-5.63-6.17a.5.5 0 0 0-.74.68l6.31 6.91a.75.75 0 0 0 1.11 0z"/></svg><span>Download for Mac <small>macOS 12 or later</small></span></a>
+        <a class="button" data-file="-setup.exe" href="https://github.com/AashishChakravarty/bandwise/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.87 10.84a.5.5 0 1 0-.74-.68l-5.63 6.17V2.5a.5.5 0 0 0-1 0v13.83l-5.63-6.17a.5.5 0 0 0-.74.68l6.31 6.91a.75.75 0 0 0 1.11 0z"/></svg><span>Download for Windows <small>Windows 10 and 11, experimental</small></span></a>
+      </div>
+      <p class="fine rise" style="--i:9"><span id="version"></span>Free and open source, under the MIT licence.</p>
+    </div>
+
+    <div class="terminal rise" style="--i:10">
+      Or install it on a Mac from a terminal:
+      <div class="command">
+        <code id="command">curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh</code>
+        <button type="button" id="copy" aria-label="Copy the command">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <g class="sheets"><rect x="7.5" y="7.5" width="9" height="9.5" rx="2"/><path d="M12.5 7.5V5a2 2 0 0 0-2-2h-5a2 2 0 0 0-2 2v6.5a2 2 0 0 0 2 2h2"/></g>
+            <path class="tick" d="M4.5 10.5l3.5 3.5 7.5-8"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="stage">
+    <picture class="window">
+      <source srcset="screenshots/overview-dark.webp" media="(prefers-color-scheme: dark)">
+      <img src="screenshots/overview-light.webp" width="1200" height="900"
+        alt="The Overview screen: daily totals, live speed, the last 30 days and insights">
+    </picture>
+  </div>
+
+  <section id="features">
+    <h2>What it shows</h2>
+    <div class="bento">
+      <article class="cell w7 live">
+        <div class="art drawn" aria-hidden="true">
+          <div class="legend">
+            <span><i class="down-mark">↓</i> <b data-rate="down">1.2 MB/s</b></span>
+            <span><i class="up-mark">↑</i> <b data-rate="up">610 KB/s</b></span>
+          </div>
+          <svg id="graph" viewBox="0 0 600 200" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-opacity="0.3"/><stop offset="1" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g id="stream"><polygon id="area"/><polyline id="line-down"/><polyline id="line-up"/></g>
+          </svg>
+        </div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3a.5.5 0 0 1 .48.37l3.05 11.3 2.5-8.31a.5.5 0 0 1 .94-.04L15.35 10h2.15a.5.5 0 0 1 0 1H15a.5.5 0 0 1-.47-.32l-.98-2.62-2.57 8.58a.5.5 0 0 1-.96-.01L6.99 5.37l-1.5 5.27A.5.5 0 0 1 5 11H2.5a.5.5 0 0 1 0-1h2.12l1.9-6.64A.5.5 0 0 1 7 3"/></svg>Live speed</h3>
+        <p>In Mbps or MB/s, read every 2 seconds. On a Mac it sits in the menu bar; on Windows it is the
+          tooltip of the notification-area icon.</p>
+      </article>
+
+      <article class="cell w5">
+        <div class="art" aria-hidden="true">
+          <ul class="apps">
+            <li style="--i:0"><span>Google Chrome</span><div class="usage"><span><i style="width:95%"></i><i style="width:5%"></i></span></div><b>721 MB</b></li>
+            <li style="--i:1"><span>Dropbox</span><div class="usage"><span><i style="width:18%"></i><i style="width:58%"></i></span></div><b>553 MB</b></li>
+            <li style="--i:2"><span>zoom.us</span><div class="usage"><span><i style="width:23%"></i><i style="width:11%"></i></span></div><b>246 MB</b></li>
+            <li style="--i:3"><span>Safari</span><div class="usage"><span><i style="width:31%"></i><i style="width:1%"></i></span></div><b>229 MB</b></li>
+            <li style="--i:4"><span>Music</span><div class="usage"><span><i style="width:22%"></i></span></div><b>159 MB</b></li>
+          </ul>
+        </div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 11c.83 0 1.5.67 1.5 1.5v4c0 .83-.67 1.5-1.5 1.5h-4A1.5 1.5 0 0 1 2 16.5v-4c0-.83.67-1.5 1.5-1.5zm9 0c.83 0 1.5.67 1.5 1.5v4c0 .83-.67 1.5-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-4c0-.83.67-1.5 1.5-1.5zm-9 1h-4a.5.5 0 0 0-.5.5v4c0 .28.22.5.5.5h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-.5-.5m9 0h-4a.5.5 0 0 0-.5.5v4c0 .28.22.5.5.5h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-.5-.5m-9-10C8.33 2 9 2.67 9 3.5v4C9 8.33 8.33 9 7.5 9h-4A1.5 1.5 0 0 1 2 7.5v-4C2 2.67 2.67 2 3.5 2zm9 0c.83 0 1.5.67 1.5 1.5v4c0 .83-.67 1.5-1.5 1.5h-4A1.5 1.5 0 0 1 11 7.5v-4c0-.83.67-1.5 1.5-1.5zm-9 1h-4a.5.5 0 0 0-.5.5v4c0 .28.22.5.5.5h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-.5-.5m9 0h-4a.5.5 0 0 0-.5.5v4c0 .28.22.5.5.5h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-.5-.5"/></svg>Per-app usage</h3>
+        <p>Every app's downloads and uploads for today, 7 days, 30 days, this month or any dates you pick,
+          with each app's own daily and hourly history.</p>
+      </article>
+
+      <article class="cell w5">
+        <div class="art drawn" aria-hidden="true"><div class="heat" id="heat"></div></div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5v11h4V5a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1M7 9V5c0-1.1.9-2 2-2h2a2 2 0 0 1 2 2v1h2a2 2 0 0 1 2 2v8.5a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5V11c0-1.1.9-2 2-2zm0 7v-6H5a1 1 0 0 0-1 1v5zm6 0h3V8a1 1 0 0 0-1-1h-2z"/></svg>Activity</h3>
+        <p>Usage and peak speed hour by hour for any day, and a heatmap of the weekdays and hours when you
+          use the most data.</p>
+      </article>
+
+      <article class="cell w7">
+        <div class="art" aria-hidden="true">
+          <ul class="insights">
+            <li style="--i:0"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 2c.28 0 .5.22.5.5v13c0 .83.67 1.5 1.5 1.5h13a.5.5 0 0 1 0 1h-13A2.5 2.5 0 0 1 2 15.5v-13c0-.28.22-.5.5-.5M12 5.5c0-.28.22-.5.5-.5h4c.28 0 .5.22.5.5v4a.5.5 0 0 1-1 0V6.7l-4.65 4.65a.5.5 0 0 1-.7 0L9 9.71l-3.15 3.14a.5.5 0 0 1-.7-.7l3.5-3.5a.5.5 0 0 1 .7 0L11 10.29 15.3 6h-2.8a.5.5 0 0 1-.5-.5"/></svg><div><b>On pace for about 140 GB this month</b><span>16.4 GB used so far, of your 200 GB limit</span></div></li>
+            <li style="--i:1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 9a.5.5 0 0 0 0-1h-7a.5.5 0 0 0 0 1zm0 3a.5.5 0 0 0 0-1h-7a.5.5 0 0 0 0 1zm4.5-2a8 8 0 1 0-16 0 8 8 0 0 0 16 0m-8-7a7 7 0 1 1 0 14 7 7 0 0 1 0-14"/></svg><div><b>Usage steady week on week</b><span>34.5 GB in the last 7 days, 31.8 GB the week before</span></div></li>
+            <li style="--i:2"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m0 1a7 7 0 1 0 0 14 7 7 0 0 0 0-14m-.5 2a.5.5 0 0 1 .5.41V10h2.5a.5.5 0 0 1 .09 1H9.5a.5.5 0 0 1-.5-.41V5.5c0-.28.22-.5.5-.5"/></svg><div><b>Busiest time: 9 PM – 10 PM</b><span>10% of the last 7 days' data</span></div></li>
+          </ul>
+        </div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 2c.28 0 .5.22.5.5v13c0 .83.67 1.5 1.5 1.5h13a.5.5 0 0 1 0 1h-13A2.5 2.5 0 0 1 2 15.5v-13c0-.28.22-.5.5-.5M12 5.5c0-.28.22-.5.5-.5h4c.28 0 .5.22.5.5v4a.5.5 0 0 1-1 0V6.7l-4.65 4.65a.5.5 0 0 1-.7 0L9 9.71l-3.15 3.14a.5.5 0 0 1-.7-.7l3.5-3.5a.5.5 0 0 1 .7 0L11 10.29 15.3 6h-2.8a.5.5 0 0 1-.5-.5"/></svg>Insights</h3>
+        <p>A monthly forecast against your limit, week-on-week change, your busiest hour and apps uploading
+          more than they download.</p>
+      </article>
+
+      <article class="cell w7">
+        <div class="art" aria-hidden="true">
+          <div class="notes">
+            <div class="note"><img src="icon.png" alt="" width="34" height="34"><div><b>Bandwise</b><span>Daily usage on this device reached 3.0 GB (limit 2.5 GB).</span></div></div>
+            <div class="note"><img src="icon.png" alt="" width="34" height="34"><div><b>Bandwise</b><span>Google Chrome used 41.2 GB this month, over its 40 GB budget.</span></div></div>
+          </div>
+        </div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4m1 9V6.83A3 3 0 0 1 16 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8a3 3 0 0 1 .17-1H5a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h10a2 2 0 0 0 2-2"/></svg>Usage alerts</h3>
+        <p>A notification when a daily or monthly limit, or an app's budget, is passed.</p>
+      </article>
+
+      <article class="cell w5">
+        <div class="art" aria-hidden="true">
+          <div class="ring">
+            <svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="value" cx="60" cy="60" r="52" pathLength="100"/></svg>
+            <div><b>14.2 GB</b>of 40 GB</div>
+          </div>
+        </div>
+        <h3><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M18 9.14c-.01.5-.44.86-.94.86H11a1 1 0 0 1-1-1V2.94c0-.5.37-.93.86-.94H11a7 7 0 0 1 7 7.14M11 3v6h6a6 6 0 0 0-6-6M9 4.52a.5.5 0 0 0-.54-.5 7 7 0 1 0 7.52 7.52.5.5 0 0 0-.5-.54H10.5A1.5 1.5 0 0 1 9 9.5zM3 11a6 6 0 0 1 5-5.92V9.5a2.5 2.5 0 0 0 2.5 2.5h4.42A6 6 0 0 1 3 11"/></svg>Per-app budgets</h3>
+        <p>Give any app a daily or monthly limit, in MB or GB.</p>
+      </article>
+    </div>
+
+    <div class="pair">
+      <figure>
+        <picture class="shot">
+          <source srcset="screenshots/apps-dark.webp" media="(prefers-color-scheme: dark)">
+          <img src="screenshots/apps-light.webp" width="1200" height="900" loading="lazy"
+            alt="The Apps screen: each app's usage with its history">
+        </picture>
+        <figcaption>Apps: what each one used, with its own history.</figcaption>
+      </figure>
+      <figure>
+        <picture class="shot">
+          <source srcset="screenshots/activity-dark.webp" media="(prefers-color-scheme: dark)">
+          <img src="screenshots/activity-light.webp" width="1200" height="900" loading="lazy"
+            alt="The Activity screen: hourly usage, peak speed and a weekly heatmap">
+        </picture>
+        <figcaption>Activity: hour by hour, and when your week is busiest.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="mac">
+    <h2>On a Mac, it lives in the menu bar</h2>
+    <p>The Mac version is the most complete. These parts are on a Mac only, for now.</p>
+
+    <div class="tour">
+      <div class="picks">
+        <button type="button" aria-pressed="true" aria-controls="view-speedtest">
+          <span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 2a.5.5 0 0 0 0 1h4a.5.5 0 0 0 0-1zm7.66 1.93a.5.5 0 1 0-.71.7l1.41 1.42a.5.5 0 1 0 .71-.7zM9.5 6a.5.5 0 0 0-.5.5v5a.5.5 0 0 0 1 0v-5a.5.5 0 0 0-.5-.5m0 12a7 7 0 1 0 0-14 7 7 0 0 0 0 14m0-1a6 6 0 1 1 0-12 6 6 0 0 1 0 12"/></svg></span>
+          <span><strong>Speed tests</strong>Run macOS's built-in <code>networkQuality</code> test from the app. Every
+            result is saved and charted, so you can see how your connection changes. Each test uses about 80 MB
+            of data.</span>
+        </button>
+        <button type="button" aria-pressed="false" aria-controls="view-devices">
+          <span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5C3 3.67 3.67 3 4.5 3h11c.83 0 1.5.67 1.5 1.5v7c0 .83-.67 1.5-1.5 1.5H10v-1h5.5a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5h-11a.5.5 0 0 0-.5.5V6H3zM10 15h7.5a.5.5 0 0 0 0-1H10zm-5 0a.5.5 0 0 0 0 1h1a.5.5 0 0 0 0-1zM2 8.5C2 7.67 2.67 7 3.5 7h4C8.33 7 9 7.67 9 8.5v8c0 .83-.67 1.5-1.5 1.5h-4A1.5 1.5 0 0 1 2 16.5zM3.5 8a.5.5 0 0 0-.5.5v8c0 .28.22.5.5.5h4a.5.5 0 0 0 .5-.5v-8a.5.5 0 0 0-.5-.5z"/></svg></span>
+          <span><strong>Devices on your network</strong>See what is on your network, with when each device was
+            first and last seen, and give them names you recognise.</span>
+        </button>
+        <button type="button" aria-pressed="false" aria-controls="view-costly">
+          <span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.34 4.34a.5.5 0 0 1 .71.71 7 7 0 0 0 0 9.9.5.5 0 0 1-.7.7 8 8 0 0 1 0-11.3m10.61 0c.2-.2.51-.2.7 0a8 8 0 0 1 0 11.32.5.5 0 1 1-.7-.71 7 7 0 0 0 0-9.9.5.5 0 0 1 0-.7M6.3 6.3a.5.5 0 0 1 .7.7 4.25 4.25 0 0 0 0 6.02.5.5 0 0 1-.7.7 5.25 5.25 0 0 1 0-7.42m6.71 0c.2-.2.52-.2.71 0a5.25 5.25 0 0 1 0 7.42.5.5 0 0 1-.7-.7 4.25 4.25 0 0 0 0-6.02.5.5 0 0 1 0-.7m-3 2.46a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5"/></svg></span>
+          <span><strong>Costly connections</strong>On a Personal Hotspot, cellular or Low Data Mode network, the
+            menu bar shows it, the popover lists what used data there today, and the Apps screen can filter to
+            it.</span>
+        </button>
+      </div>
+      <div class="views">
+        <div class="view on" id="view-speedtest">
+          <picture>
+            <source srcset="screenshots/speedtest-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="screenshots/speedtest-light.webp" loading="lazy" alt="The Speed Test screen: download, upload, latency and a chart of past results">
+          </picture>
+        </div>
+        <div class="view" id="view-devices">
+          <picture>
+            <source srcset="screenshots/devices-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="screenshots/devices-light.webp" loading="lazy" alt="The Devices screen: each device on the network, with when it was first and last seen">
+          </picture>
+        </div>
+        <div class="view part" id="view-costly">
+          <picture>
+            <source srcset="screenshots/costly-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="screenshots/costly-light.webp" loading="lazy" alt="The menu bar popover on a costly connection, listing the apps that used data on it today">
+          </picture>
+        </div>
+      </div>
+    </div>
+
+    <div class="mac">
+      <ul class="more">
+        <li><span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3zM4 6c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2zm0 1h12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></span><span><strong>A menu bar popover</strong> with today's and this
+          month's totals, a live speed graph and the top apps.</span></li>
+        <li><span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2a8 8 0 0 1 5.44 13.87l-.08.06a.5.5 0 0 1-.6-.8l.25-.24a7 7 0 0 0 1.97-4.39h-1.5A.5.5 0 0 1 15 10c0-.27.2-.5.48-.5h1.5a7 7 0 0 0-6.48-6.48v1.5A.5.5 0 0 1 10 5c-.27 0-.5-.2-.5-.48v-1.5A7 7 0 0 0 5.42 4.7l1.06 1.06c.2.2.17.5-.02.7-.18.18-.5.2-.69.01L4.71 5.42A7 7 0 0 0 3.02 9.5h1.5c.27 0 .48.23.48.5s-.2.5-.48.5h-1.5c.12 1.7.85 3.24 1.97 4.39l.25.24.07.08a.5.5 0 0 1-.75.66A8 8 0 0 1 10 2m3.2 4.1a.5.5 0 0 1 .74.64l-.01.01-.02.04-.08.14a195 195 0 0 1-2.1 3.64l-.37.6q-.15.24-.3.39a1.5 1.5 0 0 1-2.12-2.12c.12-.12.46-.4.86-.72a153 153 0 0 1 3.23-2.5q.08-.05.12-.09l.04-.02"/></svg></span><span><strong>Live per-app speed:</strong> what each app is
+          downloading and uploading right now.</span></li>
+        <li><span class="tile"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9.1 4c-1.47 0-2.5.55-3.21 1.38a7.5 7.5 0 0 0-1.36 2.77L4.27 9H2.5a.5.5 0 0 0-.5.5c0 1.08.5 2.1 1.3 2.63l-.44 1.07a1.3 1.3 0 0 0 1.2 1.81h1.47c.5 0 .97-.3 1.19-.75l.47-1q1.98.27 3.95 0l.48 1c.21.46.67.75 1.18.75h1.45a1.3 1.3 0 0 0 1.21-1.8l-.5-1.21h1.7c.68 0 1.34-.52 1.34-1.26V10c0-1.14-.99-2-2.12-2H13.8a7 7 0 0 0-1.4-2.63A4.3 4.3 0 0 0 9.1 4m5.57 7-.57-2h1.78c.66 0 1.12.49 1.12 1v.74c0 .09-.11.26-.33.26zm-2.5 2.08q.98-.2 1.93-.55l.44 1.05a.3.3 0 0 1-.29.43H12.8a.3.3 0 0 1-.28-.18zm-7.95-.55q.96.34 1.95.55l-.36.75a.3.3 0 0 1-.28.18H4.07a.3.3 0 0 1-.29-.43zM3.97 10l-.34 1.12c-.27-.26-.5-.65-.58-1.12z"/></svg></span><span><strong>Speed limit:</strong> an optional cap on the
+          Mac's download and upload speed.</span></li>
+      </ul>
+      <picture class="popover">
+        <source srcset="screenshots/popover-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="screenshots/popover-light.webp" width="408" height="781" loading="lazy"
+          alt="The menu bar popover: live speed, today's and this month's totals and the top apps">
+      </picture>
+    </div>
+  </section>
+
+  <section id="windows" class="windows">
+    <h2>On Windows, in the notification area</h2>
+    <p>The Windows version is new and experimental. It reads the usage records Windows itself keeps, so it
+      reports what each app used but not what an app is using this second. It runs without administrator
+      rights and asks for no permissions.</p>
+    <picture class="shot">
+      <source srcset="screenshots/windows-dark.webp" media="(prefers-color-scheme: dark)">
+      <img src="screenshots/windows-light.webp" width="1200" height="900" loading="lazy"
+        alt="The dashboard on Windows">
+    </picture>
+  </section>
+
+  <section id="questions" itemscope itemtype="https://schema.org/FAQPage">
+    <h2>Common questions</h2>
+    <div class="faq">
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Is Bandwise free?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Bandwise is free and open source, under the MIT licence, and there is no account to create.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">How do I see which apps are using my internet?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Open the Apps screen. It lists every app's downloads and uploads for today, the last 7 or 30 days, this month or any dates you pick, and each app has its own daily and hourly history. On a Mac, the menu bar popover also shows what each app is downloading and uploading right now.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">How do I show my internet speed in the Mac menu bar?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Install Bandwise and your live download and upload speed sits in the menu bar, in Mbps or MB/s. Settings has five styles for it: upload over download, download and upload, download only, today's usage, or just an icon.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Does Bandwise send my data anywhere?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">No. Your usage history is a small database file on your own device, and there is no account, no analytics and no server. Bandwise goes online only to look for its own updates in this project's GitHub releases, and to run a speed test when you start one.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Does it work on Windows?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Yes, on Windows 10 and 11. The Windows version is new and experimental: it lives in the notification area and has the Overview, Apps, Activity and Settings screens. Windows reports what each app used, not what it is using this second, so there are no live per-app speeds there.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Can Bandwise show how much data my other devices use?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">No. Bandwise measures the device it runs on; how much your other devices use is known only to your router. On a Mac it can list the devices on your network, with when each was first and last seen. The README has the full list of <a href="https://github.com/AashishChakravarty/bandwise#limits">limits</a> and explains <a href="https://github.com/AashishChakravarty/bandwise#how-it-works">how it works</a>.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Can it block an app or limit its data?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Not for a single app. A budget sends a notification when an app passes its daily or monthly limit; it does not block the app. On a Mac you can switch on a speed limit, which caps the whole Mac's download and upload speed.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Why does my computer warn me when I open Bandwise?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Bandwise is not signed by Apple or Microsoft, because both need paid developer accounts, so a copy downloaded with a browser brings up a warning the first time you open it. The README shows <a href="https://github.com/AashishChakravarty/bandwise#opening-a-build-someone-shared-with-you">how to open it</a>. On a Mac, a copy installed with the terminal command opens without the warning.</p></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="cta">
+    <h2>Get Bandwise</h2>
+    <p>Free and open source. Nothing you do with it leaves your device.</p>
+    <div class="downloads">
+      <a class="button" data-file=".dmg" href="https://github.com/AashishChakravarty/bandwise/releases/latest">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.87 10.84a.5.5 0 1 0-.74-.68l-5.63 6.17V2.5a.5.5 0 0 0-1 0v13.83l-5.63-6.17a.5.5 0 0 0-.74.68l6.31 6.91a.75.75 0 0 0 1.11 0z"/></svg><span>Download for Mac <small>macOS 12 or later</small></span></a>
+      <a class="button" data-file="-setup.exe" href="https://github.com/AashishChakravarty/bandwise/releases/latest">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.87 10.84a.5.5 0 1 0-.74-.68l-5.63 6.17V2.5a.5.5 0 0 0-1 0v13.83l-5.63-6.17a.5.5 0 0 0-.74.68l6.31 6.91a.75.75 0 0 0 1.11 0z"/></svg><span>Download for Windows <small>Windows 10 and 11</small></span></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav>
+    <a href="https://github.com/AashishChakravarty/bandwise">Source on GitHub</a>
+    <a href="https://github.com/AashishChakravarty/bandwise/releases">All releases</a>
+    <a href="https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/AashishChakravarty/bandwise/issues">Report a problem</a>
+  </nav>
+</footer>
+
+<script>
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // A renderer that fast-forwards time, as search crawlers do, runs timers but draws almost no frames, so
+  // an animation or transition that has started never advances and parts of the page would stay hidden.
+  // There, a timer puts everything in its finished state.
+  let frames = 0;
+  const tally = () => {
+    if (++frames < 30) requestAnimationFrame(tally);
+  };
+  requestAnimationFrame(tally);
+  setTimeout(() => {
+    const page = document.documentElement.classList;
+    page.add("landed");
+    if (frames < 30) page.replace("motion", "frozen");
+  }, 2600);
+
+  // Point the buttons straight at the newest release's files; without this they open the release page.
+  fetch("https://api.github.com/repos/AashishChakravarty/bandwise/releases/latest")
+    .then((response) => (response.ok ? response.json() : Promise.reject()))
+    .then((release) => {
+      for (const button of document.querySelectorAll("[data-file]")) {
+        const file = release.assets.find((asset) => asset.name.endsWith(button.dataset.file));
+        if (file) button.href = file.browser_download_url;
+      }
+      document.getElementById("version").textContent = `Version ${release.tag_name.slice(1)}. `;
+    })
+    .catch(() => {});
+
+  // The speed item's popover is open at the top of the page and closes on the way down; a click toggles it.
+  const meter = document.getElementById("meter");
+  const roomy = matchMedia("(min-width: 921px)");
+  const settle = () => {
+    meter.disabled = !roomy.matches;
+    meter.setAttribute("aria-expanded", roomy.matches && scrollY < 80);
+  };
+  settle();
+  roomy.addEventListener("change", settle);
+  addEventListener("scroll", settle, { passive: true });
+  meter.addEventListener("click", () => meter.setAttribute("aria-expanded", meter.getAttribute("aria-expanded") !== "true"));
+
+  // The sample speed graph: a new reading every 2 seconds, as in the app, shared by every speed on the page.
+  const POINTS = 50, WIDTH = 600, HEIGHT = 200, STEP = WIDTH / (POINTS - 3), FASTEST = 12e6;
+  const rate = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB/s` : `${Math.round(bytes / 1e3)} KB/s`);
+  const wander = (last, low, high) =>
+    Math.min(high, Math.max(low, last * (0.6 + Math.random() * 0.85) + (Math.random() < 0.15 ? Math.random() * high * 0.4 : 0)));
+  const down = [1.2e6], up = [6.1e5];
+  while (down.length < POINTS) {
+    down.push(wander(down.at(-1), 4e5, FASTEST));
+    up.push(wander(up.at(-1), 2e4, 7e5));
+  }
+  const points = (series) =>
+    series.map((bytes, at) => `${(at * STEP).toFixed(1)},${(HEIGHT - 4 - Math.sqrt(bytes / FASTEST) * (HEIGHT - 76)).toFixed(1)}`).join(" ");
+  const draw = () => {
+    const line = points(down);
+    document.getElementById("line-down").setAttribute("points", line);
+    document.getElementById("line-up").setAttribute("points", points(up));
+    document.getElementById("area").setAttribute("points", `0,${HEIGHT} ${line} ${(POINTS - 1) * STEP},${HEIGHT}`);
+    for (const [kind, series] of [["down", down], ["up", up]]) {
+      for (const label of document.querySelectorAll(`[data-rate=${kind}]`)) label.textContent = rate(series.at(-2));
+    }
+  };
+  const flow = () => {
+    down.push(wander(down.at(-1), 4e5, FASTEST));
+    up.push(wander(up.at(-1), 2e4, 7e5));
+    down.shift();
+    up.shift();
+    draw();
+    document.getElementById("stream")
+      .animate([{ transform: "translateX(0)" }, { transform: `translateX(${-STEP}px)` }], { duration: 2000, easing: "linear" })
+      .onfinish = flow;
+  };
+  draw();
+  if (!still) flow();
+
+  const heat = document.getElementById("heat");
+  for (let day = 0; day < 7; day++) {
+    for (let hour = 0; hour < 24; hour++) {
+      const busy = Math.exp(-((hour - 20.5) ** 2) / 18) + 0.45 * Math.exp(-((hour - 11) ** 2) / 14)
+        + (day > 4 ? 0.3 * Math.exp(-((hour - 15) ** 2) / 20) : 0);
+      const noise = 0.7 + 0.6 * Math.abs((Math.sin(day * 12.9898 + hour * 78.233) * 43758.5453) % 1);
+      const cell = document.createElement("i");
+      cell.style.setProperty("--v", Math.min(1, 0.08 + busy * noise * 0.85).toFixed(2));
+      cell.style.setProperty("--c", hour);
+      heat.append(cell);
+    }
+  }
+
+  // The Mac screens take turns once they are in view, until someone picks one.
+  const tour = document.querySelector(".tour");
+  const picks = [...tour.querySelectorAll("button")];
+  let turns;
+  const pick = (chosen) => {
+    for (const button of picks) {
+      button.setAttribute("aria-pressed", button === chosen);
+      document.getElementById(button.getAttribute("aria-controls")).classList.toggle("on", button === chosen);
+    }
+  };
+  const play = () => {
+    tour.classList.add("playing");
+    turns = setInterval(() => {
+      pick(picks[(picks.findIndex((button) => button.getAttribute("aria-pressed") === "true") + 1) % picks.length]);
+    }, 7000);
+  };
+  for (const button of picks) {
+    button.addEventListener("click", () => {
+      clearInterval(turns);
+      tour.classList.remove("playing");
+      pick(button);
+    });
+  }
+
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("seen");
+      seen.unobserve(entry.target);
+      if (entry.target === tour && !still) play();
+    }
+  }, { threshold: 0.3 });
+  document.querySelectorAll(".cell, .shot, .tour").forEach((element) => seen.observe(element));
+
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", () => {
+    navigator.clipboard?.writeText(document.getElementById("command").textContent).then(() => {
+      copy.classList.add("done");
+      copy.setAttribute("aria-label", "Copied");
+      setTimeout(() => {
+        copy.classList.remove("done");
+        copy.setAttribute("aria-label", "Copy the command");
+      }, 1800);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Bandwise
+
+> A free, open-source internet usage monitor for macOS and Windows. It shows live download and upload speed and records how much data each app uses, hour by hour. Everything stays on the device: there is no account, no analytics and no server.
+
+- Platforms: macOS 12 or later (Apple silicon and Intel), where it lives in the menu bar and is the most complete; Windows 10 and 11, new and experimental, in the notification area.
+- Price and licence: free, MIT.
+- Install on a Mac from a terminal: `curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh`
+- Downloads for Mac and Windows: https://github.com/AashishChakravarty/bandwise/releases/latest
+- It measures the device it runs on, not the other devices on the network. Budgets notify; they do not block apps.
+
+## Links
+
+- [Website](https://aashishchakravarty.github.io/bandwise/): features, screenshots and common questions
+- [README](https://github.com/AashishChakravarty/bandwise/blob/main/README.md): features, permissions, how it works, limits and building from source
+- [Changelog](https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md)
+- [Source code](https://github.com/AashishChakravarty/bandwise)

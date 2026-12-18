@@ -60,6 +60,17 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   (SF Symbols and app icons), `api.ts` and `mock.ts` (sample data). `app/public/icons/` holds the
   look-alike icons Windows shows in place of SF Symbols, one file per symbol name. `styles.css` is the
   shared and small-screen look; `mac.css` is the desktop look (the wide layout and the popover).
+- `docs/`: the project's public page, which GitHub Pages serves from `main` as it is, at
+  `https://aashishchakravarty.github.io/bandwise/`. `index.html` is the whole page (no build step; open
+  the file in a browser to see it), `install.sh` is the one-command install for a Mac, and
+  `screenshots/` holds the pictures: the PNGs are the README's, and the WebP pairs (`-light`, `-dark`) are
+  the page's. Those are the snapshot script's renders at double size (Chrome's
+  `--force-device-scale-factor=2`), the popover on a see-through background
+  (`--default-background-color=00000000`, with the frame page set to `color-scheme: light dark`), saved with
+  `cwebp -lossless`. For search engines and link previews the page carries its title and description,
+  structured data (the app, and the questions section as a FAQ), `sitemap.xml`, `social.jpg` (the
+  1200x630 preview picture) and `llms.txt` (a plain summary for AI tools). Change the page's wording and
+  those together. Every file committed here is published.
 
 ## Conventions
 
@@ -85,9 +96,14 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
 - The database runs in WAL mode with a 5-second busy timeout, and every write goes through the store's
   `transaction`, which commits or rolls back. Without that, a read by any other connection makes a write
   fail and leaves its transaction open, so samples are silently never saved.
+- The public page (`docs/index.html`) keeps some things hidden until an animation shows them. A renderer
+  that fast-forwards time (a search crawler, or headless Chrome with `--virtual-time-budget`) runs timers
+  but draws almost no frames, so nothing started ever finishes. The page's script therefore puts
+  everything in its finished state after 2.6 seconds when fewer than 30 frames were drawn. A still render
+  of the page needs a time budget above 3 seconds.
 - Update files are only made by a build that is given `tauri.release.conf.json`; an ordinary build
   needs no signing key. A debug build never looks for updates on its own.
-- `install.sh` (the README's one-command install for a Mac) downloads a release's update file by name,
+- `docs/install.sh` (the one-command install for a Mac) downloads a release's update file by name,
   `Bandwise_<version>_universal.app.tar.gz`. Renaming the release files breaks it. Test it with
   `BANDWISE_DIR=<folder>` so it leaves the installed app alone.
 - Only one copy may run per database (a lock on `usage.lock` beside it); a second exits at once. The
