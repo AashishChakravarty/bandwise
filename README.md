@@ -65,7 +65,14 @@ Get the latest version from the
   and Intel Macs.
 - **Windows:** the `-setup.exe` file. It installs for your user account, without administrator rights.
 
-The first time you open it, the system warns that the app is unsigned:
+On a Mac you can also install it from a terminal with one command, which downloads the latest version
+into Applications and opens it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/AashishChakravarty/bandwise/main/install.sh | sh
+```
+
+The first time you open a copy downloaded with a browser, the system warns that the app is unsigned:
 [here is how to open it](#opening-a-build-someone-shared-with-you). After that Bandwise keeps itself up
 to date.
 

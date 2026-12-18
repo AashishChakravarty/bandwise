@@ -87,6 +87,9 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   fail and leaves its transaction open, so samples are silently never saved.
 - Update files are only made by a build that is given `tauri.release.conf.json`; an ordinary build
   needs no signing key. A debug build never looks for updates on its own.
+- `install.sh` (the README's one-command install for a Mac) downloads a release's update file by name,
+  `Bandwise_<version>_universal.app.tar.gz`. Renaming the release files breaks it. Test it with
+  `BANDWISE_DIR=<folder>` so it leaves the installed app alone.
 - Only one copy may run per database (a lock on `usage.lock` beside it); a second exits at once. The
   debug build has its own database, so it runs beside the installed app.
 - Mac-only settings live in `app/src-tauri/tauri.macos.conf.json` (the window starts hidden) and
