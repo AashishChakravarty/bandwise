@@ -137,6 +137,82 @@ Windows asks for nothing: Bandwise runs without administrator rights.
 - Budgets notify; they don't block apps.
 - Months are calendar months, so they may not match your provider's billing cycle.
 
+## How it compares
+
+Bandwise measures what your apps use; it does not block them. This is where it sits beside the tools
+people most often weigh it against.
+
+| Tool | What it does | Cost | Beside Bandwise |
+|---|---|---|---|
+| **Bandwise** (Mac and Windows) | Records how much data each app uses, hour by hour, and shows your live speed. | Free, open source | Measures and notifies. It does not block anything. |
+| **Activity Monitor** (built into macOS) | Shows what each process has sent and received since it started. | Free, built in | It keeps no history. Bandwise records each app's usage hour by hour and charts it. |
+| **Data usage in Settings** (built into Windows) | Lists each app's usage over the last 30 days. | Free, built in | It gives one total per app. Bandwise adds hourly and daily history, charts, budgets and alerts. |
+| **Little Snitch** (Mac) | A firewall: it alerts you when an app connects and lets you allow or block it. | Paid | Bandwise is not a firewall. It answers how much data an app used, not whether it may connect. |
+| **LuLu** (Mac) | A firewall that alerts you to new outgoing connections and lets you block them. | Free, open source | The same difference: LuLu decides what may connect, Bandwise measures what was used. |
+| **TripMode** (Mac) | Stops apps using data on hotspots and other metered connections. | Paid; its free mode shows live usage only | Bandwise shows what used data on a costly connection but does not stop it. |
+| **iStat Menus and Stats** (Mac) | Menu bar monitors for the whole system: processor, memory, disks, network and more. | iStat Menus is paid; Stats is free and open source | Bandwise covers network usage only, with per-app history, budgets and insights. |
+| **GlassWire** (Windows) | A network monitor and firewall. | Free, with a paid plan for longer history and blocking | Bandwise keeps its full history for free, and it does not block. |
+
+Checked in December 2026. Other apps change, and their own sites have the current details.
+
+## FAQ
+
+**Is Bandwise free?**
+
+Yes. Bandwise is free and open source, under the MIT licence, and there is no account to create.
+
+**How do I install Bandwise on a Mac?**
+
+Download the `.dmg` file from the [Releases page](https://github.com/AashishChakravarty/bandwise/releases/latest), open it and drag Bandwise onto Applications. Or paste one command into a terminal: `curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh`. It needs macOS 12 or later and runs on Apple silicon and Intel Macs.
+
+**How do I install Bandwise on Windows?**
+
+Download the file ending in `-setup.exe` from the [Releases page](https://github.com/AashishChakravarty/bandwise/releases/latest) and run it. It installs for your user account, without administrator rights, on Windows 10 and 11.
+
+**How do I see which apps are using my internet?**
+
+Open the Apps screen. It lists every app's downloads and uploads for today, the last 7 or 30 days, this month or any dates you pick, and each app has its own daily and hourly history. On a Mac, the menu bar popover also shows what each app is downloading and uploading right now.
+
+**How do I show my internet speed in the Mac menu bar?**
+
+Install Bandwise and your live download and upload speed sits in the menu bar, in Mbps or MB/s. Settings has five styles for it: upload over download, download and upload, download only, today's usage, or just an icon.
+
+**Does macOS have a built-in way to see data usage per app?**
+
+Partly. Activity Monitor's Network tab shows how much each process has sent and received since it started, but it keeps no history. Bandwise records each app's usage hour by hour, so you can look back at any day, week or month.
+
+**How do I check data usage per app on Windows?**
+
+Windows lists each app's usage for the last 30 days in Settings, under Network & internet, Data usage. Bandwise reads the same records while it is open and adds hourly and daily history, charts, per-app budgets and alerts.
+
+**Is Bandwise an alternative to Little Snitch, TripMode or GlassWire?**
+
+For seeing what uses your data, yes: Bandwise is free and open source and records every app's usage hour by hour. It is not a firewall, though. Those apps can block connections or apps; Bandwise only measures and notifies.
+
+**Does Bandwise send my data anywhere?**
+
+No. Your usage history is a small database file on your own device, and there is no account, no analytics and no server. Bandwise goes online only to look for its own updates in this project's GitHub releases, and to run a speed test when you start one.
+
+**Where does Bandwise keep my data?**
+
+In a small SQLite database file in your user folder: `~/Library/Application Support/Bandwise` on a Mac and `%APPDATA%\Bandwise` on Windows. Nothing is uploaded.
+
+**Does it work on Windows?**
+
+Yes, on Windows 10 and 11. The Windows version is new and experimental: it lives in the notification area and has the Overview, Apps, Activity and Settings screens. Windows reports what each app used, not what it is using this second, so there are no live per-app speeds there.
+
+**Can Bandwise show how much data my other devices use?**
+
+No. Bandwise measures the device it runs on; how much your other devices use is known only to your router. On a Mac it can list the devices on your network, with when each was first and last seen. See [Limits](#limits) and [How it works](#how-it-works).
+
+**Can it block an app or limit its data?**
+
+Not for a single app. A budget sends a notification when an app passes its daily or monthly limit; it does not block the app. On a Mac you can switch on a speed limit, which caps the whole Mac's download and upload speed.
+
+**Why does my computer warn me when I open Bandwise?**
+
+Bandwise is not signed by Apple or Microsoft, because both need paid developer accounts, so a copy downloaded with a browser brings up a warning the first time you open it. See [Opening a build someone shared with you](#opening-a-build-someone-shared-with-you). On a Mac, a copy installed with the terminal command opens without the warning.
+
 ## Development
 
 ```sh

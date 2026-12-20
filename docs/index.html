@@ -56,6 +56,7 @@
       "installUrl": "https://github.com/AashishChakravarty/bandwise/releases/latest",
       "sameAs": "https://github.com/AashishChakravarty/bandwise",
       "image": "https://aashishchakravarty.github.io/bandwise/social.jpg",
+      "dateModified": "2026-12-20",
       "screenshot": [
         "https://aashishchakravarty.github.io/bandwise/screenshots/overview.png",
         "https://aashishchakravarty.github.io/bandwise/screenshots/apps.png",
@@ -521,6 +522,15 @@
   .tile svg { width: 21px; height: 21px; fill: var(--link); }
 
   .windows .shot { margin-top: 40px; }
+  .compare { margin-top: 36px; overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--card); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .compare table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15px; line-height: 1.45; text-align: left; }
+  .compare th, .compare td { padding: 14px 18px; border-top: 1px solid var(--line); vertical-align: top; }
+  .compare thead th { border-top: 0; color: var(--secondary); font-size: 13px; font-weight: 600; }
+  .compare tbody th { width: 20%; font-weight: 650; }
+  .compare tbody th small { display: block; color: var(--secondary); font-size: 13px; font-weight: 400; }
+  .compare td { color: var(--secondary); }
+  .compare td:last-child { width: 34%; color: var(--text); }
+  .compare tbody tr:first-child { background: color-mix(in srgb, var(--download) 8%, transparent); }
   .faq { max-width: 46em; margin-top: 32px; border-top: 1px solid var(--line); }
   .faq details { border-bottom: 1px solid var(--line); }
   .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; font-weight: 650; cursor: pointer; list-style: none; }
@@ -561,6 +571,7 @@
     font-size: 14px;
   }
   footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  footer p { margin-top: 12px; }
 
   @media (max-width: 920px) {
     .hero { grid-template-columns: minmax(0, 1fr); }
@@ -832,12 +843,84 @@
     </picture>
   </section>
 
+  <section id="compare">
+    <h2>How it compares</h2>
+    <p>Bandwise measures what your apps use; it does not block them. This is where it sits beside the
+      tools people most often weigh it against.</p>
+    <div class="compare">
+      <table>
+        <thead>
+          <tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Cost</th><th scope="col">Beside Bandwise</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Bandwise<small>Mac and Windows</small></th>
+            <td>Records how much data each app uses, hour by hour, and shows your live speed.</td>
+            <td>Free, open source</td>
+            <td>Measures and notifies. It does not block anything.</td>
+          </tr>
+          <tr>
+            <th scope="row">Activity Monitor<small>built into macOS</small></th>
+            <td>Shows what each process has sent and received since it started.</td>
+            <td>Free, built in</td>
+            <td>It keeps no history. Bandwise records each app's usage hour by hour and charts it.</td>
+          </tr>
+          <tr>
+            <th scope="row">Data usage in Settings<small>built into Windows</small></th>
+            <td>Lists each app's usage over the last 30 days.</td>
+            <td>Free, built in</td>
+            <td>It gives one total per app. Bandwise adds hourly and daily history, charts, budgets and alerts.</td>
+          </tr>
+          <tr>
+            <th scope="row">Little Snitch<small>Mac</small></th>
+            <td>A firewall: it alerts you when an app connects and lets you allow or block it.</td>
+            <td>Paid</td>
+            <td>Bandwise is not a firewall. It answers how much data an app used, not whether it may connect.</td>
+          </tr>
+          <tr>
+            <th scope="row">LuLu<small>Mac</small></th>
+            <td>A firewall that alerts you to new outgoing connections and lets you block them.</td>
+            <td>Free, open source</td>
+            <td>The same difference: LuLu decides what may connect, Bandwise measures what was used.</td>
+          </tr>
+          <tr>
+            <th scope="row">TripMode<small>Mac</small></th>
+            <td>Stops apps using data on hotspots and other metered connections.</td>
+            <td>Paid; its free mode shows live usage only</td>
+            <td>Bandwise shows what used data on a costly connection but does not stop it.</td>
+          </tr>
+          <tr>
+            <th scope="row">iStat Menus and Stats<small>Mac</small></th>
+            <td>Menu bar monitors for the whole system: processor, memory, disks, network and more.</td>
+            <td>iStat Menus is paid; Stats is free and open source</td>
+            <td>Bandwise covers network usage only, with per-app history, budgets and insights.</td>
+          </tr>
+          <tr>
+            <th scope="row">GlassWire<small>Windows</small></th>
+            <td>A network monitor and firewall.</td>
+            <td>Free, with a paid plan for longer history and blocking</td>
+            <td>Bandwise keeps its full history for free, and it does not block.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Checked in December 2026. Other apps change, and their own sites have the current details.</p>
+  </section>
+
   <section id="questions" itemscope itemtype="https://schema.org/FAQPage">
     <h2>Common questions</h2>
     <div class="faq">
       <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><span itemprop="name">Is Bandwise free?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
         <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Yes. Bandwise is free and open source, under the MIT licence, and there is no account to create.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">How do I install Bandwise on a Mac?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Download the <code>.dmg</code> file from the <a href="https://github.com/AashishChakravarty/bandwise/releases/latest">Releases page</a>, open it and drag Bandwise onto Applications. Or paste one command into a terminal: <code>curl -fsSL https://aashishchakravarty.github.io/bandwise/install.sh | sh</code>. It needs macOS 12 or later and runs on Apple silicon and Intel Macs.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">How do I install Bandwise on Windows?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Download the file ending in <code>-setup.exe</code> from the <a href="https://github.com/AashishChakravarty/bandwise/releases/latest">Releases page</a> and run it. It installs for your user account, without administrator rights, on Windows 10 and 11.</p></div>
       </details>
       <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><span itemprop="name">How do I see which apps are using my internet?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
@@ -848,8 +931,24 @@
         <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Install Bandwise and your live download and upload speed sits in the menu bar, in Mbps or MB/s. Settings has five styles for it: upload over download, download and upload, download only, today's usage, or just an icon.</p></div>
       </details>
       <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Does macOS have a built-in way to see data usage per app?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Partly. Activity Monitor's Network tab shows how much each process has sent and received since it started, but it keeps no history. Bandwise records each app's usage hour by hour, so you can look back at any day, week or month.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">How do I check data usage per app on Windows?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">Windows lists each app's usage for the last 30 days in Settings, under Network &amp; internet, Data usage. Bandwise reads the same records while it is open and adds hourly and daily history, charts, per-app budgets and alerts.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Is Bandwise an alternative to Little Snitch, TripMode or GlassWire?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">For seeing what uses your data, yes: Bandwise is free and open source and records every app's usage hour by hour. It is not a firewall, though. Those apps can block connections or apps; Bandwise only measures and notifies.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><span itemprop="name">Does Bandwise send my data anywhere?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
         <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">No. Your usage history is a small database file on your own device, and there is no account, no analytics and no server. Bandwise goes online only to look for its own updates in this project's GitHub releases, and to run a speed test when you start one.</p></div>
+      </details>
+      <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
+        <summary><span itemprop="name">Where does Bandwise keep my data?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
+        <div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer"><p itemprop="text">In a small SQLite database file in your user folder: <code>~/Library/Application Support/Bandwise</code> on a Mac and <code>%APPDATA%\Bandwise</code> on Windows. Nothing is uploaded.</p></div>
       </details>
       <details itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">
         <summary><span itemprop="name">Does it work on Windows?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.85 7.65c.2.2.2.5 0 .7l-5.46 5.49a.55.55 0 0 1-.78 0L4.15 8.35a.5.5 0 1 1 .7-.7L10 12.8l5.15-5.16c.2-.2.5-.2.7 0"/></svg></summary>
@@ -889,6 +988,7 @@
     <a href="https://github.com/AashishChakravarty/bandwise/blob/main/CHANGELOG.md">Changelog</a>
     <a href="https://github.com/AashishChakravarty/bandwise/issues">Report a problem</a>
   </nav>
+  <p>Last updated <time datetime="2026-12-20">20 December 2026</time>.</p>
 </footer>
 
 <script>

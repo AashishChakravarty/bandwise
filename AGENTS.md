@@ -69,8 +69,10 @@ built with Tauri 2: a Rust engine and shell, and an interface in TypeScript. It 
   (`--default-background-color=00000000`, with the frame page set to `color-scheme: light dark`), saved with
   `cwebp -lossless`. For search engines and link previews the page carries its title and description,
   structured data (the app, and the questions section as a FAQ), `sitemap.xml`, `social.jpg` (the
-  1200x630 preview picture) and `llms.txt` (a plain summary for AI tools). Change the page's wording and
-  those together. Every file committed here is published.
+  1200x630 preview picture) and `llms.txt` (a plain summary for AI tools). The comparison table and the
+  questions appear three times, word for word: on the page, in the README (`How it compares`, `FAQ`) and
+  in `llms.txt`. Change all three together, and move the page's `Last updated` date and `dateModified`
+  with them. Every file committed here is published.
 
 ## Conventions
 
