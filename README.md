@@ -148,12 +148,9 @@ people most often weigh it against.
 | **Activity Monitor** (built into macOS) | Shows what each process has sent and received since it started. | Free, built in | It keeps no history. Bandwise records each app's usage hour by hour and charts it. |
 | **Data usage in Settings** (built into Windows) | Lists each app's usage over the last 30 days. | Free, built in | It gives one total per app. Bandwise adds hourly and daily history, charts, budgets and alerts. |
 | **Little Snitch** (Mac) | A firewall: it alerts you when an app connects and lets you allow or block it. | Paid | Bandwise is not a firewall. It answers how much data an app used, not whether it may connect. |
-| **LuLu** (Mac) | A firewall that alerts you to new outgoing connections and lets you block them. | Free, open source | The same difference: LuLu decides what may connect, Bandwise measures what was used. |
 | **TripMode** (Mac) | Stops apps using data on hotspots and other metered connections. | Paid; its free mode shows live usage only | Bandwise shows what used data on a costly connection but does not stop it. |
 | **iStat Menus and Stats** (Mac) | Menu bar monitors for the whole system: processor, memory, disks, network and more. | iStat Menus is paid; Stats is free and open source | Bandwise covers network usage only, with per-app history, budgets and insights. |
 | **GlassWire** (Windows) | A network monitor and firewall. | Free, with a paid plan for longer history and blocking | Bandwise keeps its full history for free, and it does not block. |
-
-Checked in December 2026. Other apps change, and their own sites have the current details.
 
 ## FAQ
 
